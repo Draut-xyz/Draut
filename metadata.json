@@ -1,0 +1,6 @@
+{
+  "name": "Draut",
+  "description": "Wallet-safety site on Robinhood Chain that reads a wallet request and explains what it would do before you sign.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

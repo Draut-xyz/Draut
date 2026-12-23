@@ -1,0 +1,1169 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>The threat list — Draut</title>
+    <meta
+      name="description"
+      content="Two lists on Robinhood Chain: MetaMask's public phishing list mirrored locally and Draut's human-confirmed reports, anchored on chain."
+    />
+    <link rel="canonical" href="https://draut.xyz/threats.html" />
+    <link rel="icon" type="image/png" href="assets/logo.png" />
+    <link rel="apple-touch-icon" href="assets/logo.png" />
+
+    <meta property="og:title" content="The threat list — Draut" />
+    <meta
+      property="og:description"
+      content="Two lists on Robinhood Chain: MetaMask's public phishing list mirrored locally and Draut's human-confirmed reports, anchored on chain."
+    />
+    <meta property="og:type" content="website" />
+    <meta property="og:url" content="https://draut.xyz/threats.html" />
+    <meta property="og:site_name" content="Draut" />
+    <meta property="og:image" content="assets/logo.png" />
+
+    <meta name="twitter:card" content="summary" />
+    <meta name="twitter:site" content="@Draut_xyz" />
+    <meta name="twitter:creator" content="@Draut_xyz" />
+    <meta name="twitter:title" content="The threat list — Draut" />
+    <meta
+      name="twitter:description"
+      content="Two lists on Robinhood Chain: MetaMask's public phishing list mirrored locally and Draut's human-confirmed reports, anchored on chain."
+    />
+    <meta name="twitter:image" content="assets/logo.png" />
+
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      rel="stylesheet"
+      href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap"
+    />
+    <link rel="stylesheet" href="css/base.css" />
+    <link rel="stylesheet" href="css/pages.css" />
+    <style>
+      .th-stack {
+        display: flex;
+        flex-direction: column;
+        gap: 40px;
+      }
+
+      .th-stack [hidden] {
+        display: none !important;
+      }
+
+      .th-page-header {
+        margin-bottom: 0;
+      }
+
+      .th-report-head {
+        display: flex;
+        flex-direction: column;
+        gap: 8px;
+      }
+
+      .th-report-form {
+        display: flex;
+        flex-direction: column;
+        gap: 20px;
+      }
+
+      .th-proof-main {
+        min-width: 0;
+      }
+
+      .th-section-label-tight {
+        margin: 0;
+      }
+
+      .th-local-empty {
+        border-bottom: 0;
+        padding: 0;
+      }
+
+      /* Two stat panels */
+      .th-stats {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 16px;
+      }
+
+      .th-stat-card {
+        display: flex;
+        flex-direction: column;
+        gap: 10px;
+      }
+
+      .th-stat-value {
+        margin: 0;
+        font-family: var(--font-mono);
+        font-size: clamp(30px, 4vw, 42px);
+        font-weight: 500;
+        line-height: 1.08;
+        letter-spacing: -0.02em;
+        font-variant-numeric: tabular-nums;
+        color: var(--ink);
+      }
+
+      .th-stat-label {
+        margin: 0;
+        font-family: var(--font-mono);
+        font-size: 11px;
+        font-weight: 500;
+        line-height: 1.3;
+        letter-spacing: 0.12em;
+        text-transform: uppercase;
+        color: var(--olive);
+      }
+
+      .th-stat-desc {
+        margin: 0;
+        font-size: 13px;
+        line-height: 1.5;
+        color: var(--ink-dim);
+      }
+
+      /* Section headings */
+      .th-section {
+        display: flex;
+        flex-direction: column;
+        gap: 16px;
+      }
+
+      .th-h2 {
+        margin: 0;
+        font-family: var(--font-sans);
+        font-size: clamp(22px, 3vw, 30px);
+        font-weight: 600;
+        line-height: 1.15;
+        letter-spacing: -0.02em;
+        color: var(--ink);
+      }
+
+      .th-section-lead {
+        margin: 0;
+        max-width: 66ch;
+        font-size: 15px;
+        line-height: 1.55;
+        color: var(--ink-dim);
+      }
+
+      /* Controls and search */
+      .th-toolbar {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 12px;
+        flex-wrap: wrap;
+      }
+
+      .th-search-wrap {
+        flex: 1 1 280px;
+        max-width: 480px;
+        min-width: 0;
+      }
+
+      .th-input {
+        display: block;
+        width: 100%;
+        height: 44px;
+        padding: 0 14px;
+        border: 1px solid var(--line);
+        border-radius: 10px;
+        background-color: var(--card);
+        color: var(--ink);
+        font-family: var(--font-mono);
+        font-size: 12px;
+        line-height: 1.4;
+        transition: opacity 160ms ease;
+      }
+
+      .th-input::placeholder {
+        color: var(--ink-dim);
+      }
+
+      .th-input:hover {
+        border-color: var(--stone);
+      }
+
+      .th-input:focus {
+        outline: none;
+        border-color: var(--ink);
+      }
+
+      .th-input:focus-visible {
+        outline: 2px solid var(--gold);
+        outline-offset: 2px;
+      }
+
+      .th-count-note {
+        margin: 0;
+        font-family: var(--font-mono);
+        font-size: 11px;
+        letter-spacing: 0.08em;
+        text-transform: uppercase;
+        color: var(--ink-dim);
+      }
+
+      /* Status / notice bar */
+      .th-notice {
+        margin: 0;
+        padding: 12px 14px;
+        border-left: 2px solid var(--gold);
+        background-color: var(--card);
+        font-size: 14px;
+        line-height: 1.5;
+        color: var(--ink);
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 12px;
+        flex-wrap: wrap;
+      }
+
+      /* Real table */
+      .th-table-wrap {
+        width: 100%;
+        border-top: 1px solid var(--line);
+      }
+
+      .th-table {
+        width: 100%;
+        border-collapse: collapse;
+        table-layout: fixed;
+      }
+
+      .th-table thead th {
+        padding: 12px 24px 12px 0;
+        border-bottom: 1px solid var(--line);
+        text-align: left;
+        font-family: var(--font-mono);
+        font-size: 11px;
+        font-weight: 500;
+        letter-spacing: 0.12em;
+        text-transform: uppercase;
+        color: var(--ink-dim);
+      }
+
+      .th-table thead th:last-child {
+        padding-right: 0;
+        text-align: right;
+      }
+
+      .th-col-kind {
+        width: 210px;
+      }
+
+      .th-col-value {
+        width: 40%;
+      }
+
+      .th-col-why {
+        width: auto;
+      }
+
+      .th-col-confirmed {
+        width: 120px;
+      }
+
+      .th-table tbody tr {
+        border-bottom: 1px solid var(--line);
+        vertical-align: middle;
+      }
+
+      .th-table tbody tr:hover {
+        background-color: var(--card);
+      }
+
+      .th-table tbody td {
+        padding: 14px 24px 14px 0;
+        font-size: 14px;
+        line-height: 1.45;
+        color: var(--ink);
+        min-width: 0;
+      }
+
+      .th-table tbody td:last-child {
+        padding-right: 0;
+        text-align: right;
+      }
+
+      .th-chips {
+        display: flex;
+        align-items: center;
+        flex-wrap: wrap;
+        gap: 6px;
+      }
+
+      .chip-solid {
+        background-color: var(--ink);
+        border-color: var(--ink);
+        color: var(--paper);
+      }
+
+      .th-value-cell {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 12px;
+        min-width: 0;
+      }
+
+      .th-value-text {
+        font-family: var(--font-mono);
+        font-size: 13px;
+        line-height: 1.45;
+        color: var(--ink);
+        word-break: break-all;
+        overflow-wrap: anywhere;
+        min-width: 0;
+      }
+
+      .th-value-cell .copy-btn {
+        flex-shrink: 0;
+      }
+
+      .th-why-text {
+        color: var(--ink-dim);
+        font-size: 13px;
+        line-height: 1.45;
+        overflow-wrap: anywhere;
+      }
+
+      .th-confirmed-text {
+        font-family: var(--font-mono);
+        font-size: 12px;
+        color: var(--ink-dim);
+        white-space: nowrap;
+      }
+
+      .th-empty-row {
+        margin: 0;
+        padding: 24px 0;
+        border-bottom: 1px solid var(--line);
+        font-size: 14px;
+        line-height: 1.5;
+        color: var(--ink-dim);
+      }
+
+      .th-load-more-wrap {
+        display: flex;
+        align-items: center;
+        gap: 12px;
+        flex-wrap: wrap;
+        padding-top: 4px;
+      }
+
+      /* Proof panel */
+      .th-proof-rows {
+        display: flex;
+        flex-direction: column;
+        border-top: 1px solid var(--line);
+      }
+
+      .th-proof-row {
+        display: grid;
+        grid-template-columns: 168px minmax(0, 1fr);
+        gap: 10px 20px;
+        align-items: start;
+        padding: 14px 0;
+        border-bottom: 1px solid var(--line);
+      }
+
+      .th-proof-label {
+        font-family: var(--font-mono);
+        font-size: 11px;
+        font-weight: 500;
+        line-height: 1.8;
+        letter-spacing: 0.12em;
+        text-transform: uppercase;
+        color: var(--ink-dim);
+      }
+
+      .th-proof-val-wrap {
+        display: flex;
+        align-items: flex-start;
+        justify-content: space-between;
+        gap: 12px;
+        min-width: 0;
+      }
+
+      .th-proof-val {
+        margin: 0;
+        font-family: var(--font-mono);
+        font-size: 13px;
+        line-height: 1.5;
+        color: var(--ink);
+        word-break: break-all;
+        overflow-wrap: anywhere;
+        min-width: 0;
+      }
+
+      .th-proof-sub {
+        margin: 4px 0 0;
+        font-size: 13px;
+        line-height: 1.45;
+        color: var(--ink-dim);
+      }
+
+      .th-proof-actions {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        flex-wrap: wrap;
+        padding-top: 6px;
+      }
+
+      /* Report form */
+      .th-report-panel {
+        display: flex;
+        flex-direction: column;
+        gap: 20px;
+        max-width: 760px;
+      }
+
+      .th-fieldset {
+        border: 0;
+        margin: 0;
+        padding: 0;
+        display: flex;
+        flex-direction: column;
+        gap: 10px;
+      }
+
+      .th-radio-option {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        padding: 12px 14px;
+        border: 1px solid var(--line);
+        border-radius: 10px;
+        background-color: var(--paper);
+        cursor: pointer;
+        font-size: 14px;
+        line-height: 1.4;
+        color: var(--ink);
+        transition: opacity 160ms ease;
+      }
+
+      .th-radio-option:hover {
+        border-color: var(--stone);
+      }
+
+      .th-radio-option:has(input:checked) {
+        border-color: var(--ink);
+        background-color: var(--card);
+      }
+
+      .th-radio-option input[type="radio"] {
+        accent-color: var(--ink);
+        width: 16px;
+        height: 16px;
+        margin: 0;
+        flex-shrink: 0;
+      }
+
+      .th-field {
+        display: flex;
+        flex-direction: column;
+        gap: 8px;
+      }
+
+      .th-field-head {
+        display: flex;
+        align-items: baseline;
+        justify-content: space-between;
+        gap: 12px;
+      }
+
+      .th-field-label {
+        font-family: var(--font-mono);
+        font-size: 11px;
+        font-weight: 500;
+        letter-spacing: 0.12em;
+        text-transform: uppercase;
+        color: var(--ink-dim);
+      }
+
+      .th-char-count {
+        font-family: var(--font-mono);
+        font-size: 11px;
+        color: var(--ink-dim);
+        font-variant-numeric: tabular-nums;
+      }
+
+      .th-textarea {
+        display: block;
+        width: 100%;
+        min-height: 112px;
+        padding: 12px 14px;
+        border: 1px solid var(--line);
+        border-radius: 10px;
+        background-color: var(--paper);
+        color: var(--ink);
+        font-family: var(--font-sans);
+        font-size: 14px;
+        line-height: 1.5;
+        resize: vertical;
+        transition: opacity 160ms ease;
+      }
+
+      .th-textarea::placeholder {
+        color: var(--ink-dim);
+      }
+
+      .th-textarea:hover {
+        border-color: var(--stone);
+      }
+
+      .th-textarea:focus {
+        outline: none;
+        border-color: var(--ink);
+      }
+
+      .th-textarea:focus-visible {
+        outline: 2px solid var(--gold);
+        outline-offset: 2px;
+      }
+
+      .th-helper {
+        margin: 0;
+        font-size: 13px;
+        line-height: 1.45;
+        color: var(--ink-dim);
+      }
+
+      .th-form-actions {
+        display: flex;
+        align-items: center;
+        gap: 12px;
+        flex-wrap: wrap;
+      }
+
+      .th-form-msg {
+        margin: 0;
+        padding: 12px 14px;
+        border-left: 2px solid var(--gold);
+        background-color: var(--paper);
+        font-size: 14px;
+        line-height: 1.5;
+        color: var(--ink);
+      }
+
+      /* Your reports list */
+      .th-local-list {
+        list-style: none;
+        margin: 0;
+        padding: 0;
+        border-top: 1px solid var(--line);
+      }
+
+      .th-local-item {
+        display: flex;
+        align-items: flex-start;
+        justify-content: space-between;
+        gap: 16px;
+        padding: 16px 0;
+        border-bottom: 1px solid var(--line);
+      }
+
+      .th-local-body {
+        flex: 1 1 auto;
+        min-width: 0;
+        display: flex;
+        flex-direction: column;
+        gap: 6px;
+      }
+
+      .th-local-meta {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        flex-wrap: wrap;
+      }
+
+      .th-local-date {
+        font-family: var(--font-mono);
+        font-size: 11px;
+        color: var(--ink-dim);
+      }
+
+      .th-local-note {
+        margin: 0;
+        font-size: 13px;
+        line-height: 1.45;
+        color: var(--ink-dim);
+        overflow-wrap: anywhere;
+      }
+
+      /* Responsive: below 760px stack panels and convert table to cards */
+      @media (max-width: 759px) {
+        .th-stats {
+          grid-template-columns: 1fr;
+        }
+
+        .th-table-wrap {
+          border-top: 0;
+        }
+
+        .th-table,
+        .th-table tbody,
+        .th-table tr,
+        .th-table td {
+          display: block;
+          width: 100%;
+        }
+
+        .th-table thead {
+          position: absolute;
+          width: 1px;
+          height: 1px;
+          padding: 0;
+          margin: -1px;
+          overflow: hidden;
+          clip: rect(0, 0, 0, 0);
+          white-space: nowrap;
+          border: 0;
+        }
+
+        .th-table tbody tr {
+          margin-bottom: 12px;
+          padding: 16px;
+          border: 1px solid var(--line);
+          border-radius: 12px;
+          background-color: var(--card);
+        }
+
+        .th-table tbody td {
+          padding: 0 0 12px;
+          text-align: left;
+        }
+
+        .th-table tbody td:last-child {
+          padding-bottom: 0;
+          text-align: left;
+        }
+
+        .th-table tbody td::before {
+          content: attr(data-label);
+          display: block;
+          margin-bottom: 4px;
+          font-family: var(--font-mono);
+          font-size: 10px;
+          font-weight: 500;
+          letter-spacing: 0.12em;
+          text-transform: uppercase;
+          color: var(--ink-dim);
+        }
+
+        .th-value-cell {
+          flex-wrap: wrap;
+        }
+
+        .th-proof-row {
+          grid-template-columns: 1fr;
+          gap: 6px;
+        }
+
+        .th-proof-val-wrap {
+          flex-wrap: wrap;
+        }
+
+        .th-local-item {
+          flex-direction: column;
+          gap: 12px;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <a class="skip-link" href="#main">Skip to content</a>
+
+    <header class="site-header">
+      <div class="container header-inner">
+        <a class="brand" href="index.html" aria-label="Draut home">
+          <span data-logo-mark="22" aria-hidden="true"></span>
+          <span class="brand-wordmark">Draut</span>
+        </a>
+
+        <nav class="site-nav" aria-label="Primary">
+          <a class="nav-link" href="check.html">Check</a>
+          <a class="nav-link" href="approvals.html">Approvals</a>
+          <a class="nav-link" href="threats.html" aria-current="page">Threat list</a>
+          <a class="nav-link" href="docs.html">Docs</a>
+          <a class="nav-link" href="account.html">Account</a>
+        </nav>
+
+        <div class="header-actions">
+          <div class="social-links">
+            <a
+              class="icon-link"
+              href="https://x.com/Draut_xyz"
+              target="_blank"
+              rel="noopener noreferrer"
+              aria-label="Draut on X"
+            >
+              <svg
+                width="18"
+                height="18"
+                viewBox="0 0 24 24"
+                fill="currentColor"
+                aria-hidden="true"
+                focusable="false"
+              >
+                <path
+                  d="M18.244 2.25h3.308l-7.227 8.26 8.502 11.24H16.17l-5.214-6.817L4.99 21.75H1.68l7.73-8.835L1.254 2.25H8.08l4.713 6.231zm-1.161 17.52h1.833L7.084 4.126H5.117z"
+                />
+              </svg>
+            </a>
+            <a
+              class="icon-link"
+              href="https://github.com/Draut-xyz/Draut"
+              target="_blank"
+              rel="noopener noreferrer"
+              aria-label="Draut on GitHub"
+            >
+              <svg
+                width="18"
+                height="18"
+                viewBox="0 0 24 24"
+                fill="currentColor"
+                aria-hidden="true"
+                focusable="false"
+              >
+                <path
+                  d="M12 2C6.477 2 2 6.484 2 12.017c0 4.425 2.865 8.18 6.839 9.504.5.092.682-.217.682-.483 0-.237-.008-.868-.013-1.703-2.782.605-3.369-1.343-3.369-1.343-.454-1.158-1.11-1.466-1.11-1.466-.908-.62.069-.608.069-.608 1.003.07 1.53 1.032 1.53 1.032.892 1.53 2.341 1.088 2.91.832.092-.647.35-1.088.636-1.338-2.22-.253-4.555-1.113-4.555-4.951 0-1.093.39-1.988 1.029-2.688-.103-.253-.446-1.272.098-2.65 0 0 .84-.27 2.75 1.026A9.564 9.564 0 0 1 12 6.844a9.59 9.59 0 0 1 2.504.337c1.909-1.296 2.747-1.027 2.747-1.027.546 1.379.202 2.398.1 2.651.64.7 1.028 1.595 1.028 2.688 0 3.848-2.339 4.695-4.566 4.943.359.309.678.92.678 1.855 0 1.338-.012 2.419-.012 2.747 0 .268.18.58.688.482A10.02 10.02 0 0 0 22 12.017C22 6.484 17.522 2 12 2Z"
+                />
+              </svg>
+            </a>
+          </div>
+
+          <button type="button" class="btn-primary header-wallet-btn" data-connect-wallet>
+            Connect wallet
+          </button>
+        </div>
+
+        <button
+          type="button"
+          class="menu-toggle"
+          data-menu-toggle
+          aria-expanded="false"
+          aria-controls="mobile-menu"
+          aria-label="Toggle navigation menu"
+        >
+          <svg
+            width="18"
+            height="18"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="1.75"
+            stroke-linecap="round"
+            aria-hidden="true"
+            focusable="false"
+          >
+            <line x1="4" y1="7" x2="20" y2="7" />
+            <line x1="4" y1="12" x2="20" y2="12" />
+            <line x1="4" y1="17" x2="20" y2="17" />
+          </svg>
+        </button>
+      </div>
+
+      <div id="mobile-menu" class="mobile-menu" data-mobile-menu>
+        <div class="container mobile-menu-inner">
+          <nav aria-label="Mobile navigation">
+            <a class="mobile-nav-link" href="check.html">Check</a>
+            <a class="mobile-nav-link" href="approvals.html">Approvals</a>
+            <a class="mobile-nav-link" href="threats.html" aria-current="page">Threat list</a>
+            <a class="mobile-nav-link" href="docs.html">Docs</a>
+            <a class="mobile-nav-link" href="account.html">Account</a>
+          </nav>
+
+          <div class="mobile-menu-footer">
+            <div class="social-links">
+              <a
+                class="icon-link"
+                href="https://x.com/Draut_xyz"
+                target="_blank"
+                rel="noopener noreferrer"
+                aria-label="Draut on X"
+              >
+                <svg
+                  width="18"
+                  height="18"
+                  viewBox="0 0 24 24"
+                  fill="currentColor"
+                  aria-hidden="true"
+                  focusable="false"
+                >
+                  <path
+                    d="M18.244 2.25h3.308l-7.227 8.26 8.502 11.24H16.17l-5.214-6.817L4.99 21.75H1.68l7.73-8.835L1.254 2.25H8.08l4.713 6.231zm-1.161 17.52h1.833L7.084 4.126H5.117z"
+                  />
+                </svg>
+              </a>
+              <a
+                class="icon-link"
+                href="https://github.com/Draut-xyz/Draut"
+                target="_blank"
+                rel="noopener noreferrer"
+                aria-label="Draut on GitHub"
+              >
+                <svg
+                  width="18"
+                  height="18"
+                  viewBox="0 0 24 24"
+                  fill="currentColor"
+                  aria-hidden="true"
+                  focusable="false"
+                >
+                  <path
+                    d="M12 2C6.477 2 2 6.484 2 12.017c0 4.425 2.865 8.18 6.839 9.504.5.092.682-.217.682-.483 0-.237-.008-.868-.013-1.703-2.782.605-3.369-1.343-3.369-1.343-.454-1.158-1.11-1.466-1.11-1.466-.908-.62.069-.608.069-.608 1.003.07 1.53 1.032 1.53 1.032.892 1.53 2.341 1.088 2.91.832.092-.647.35-1.088.636-1.338-2.22-.253-4.555-1.113-4.555-4.951 0-1.093.39-1.988 1.029-2.688-.103-.253-.446-1.272.098-2.65 0 0 .84-.27 2.75 1.026A9.564 9.564 0 0 1 12 6.844a9.59 9.59 0 0 1 2.504.337c1.909-1.296 2.747-1.027 2.747-1.027.546 1.379.202 2.398.1 2.651.64.7 1.028 1.595 1.028 2.688 0 3.848-2.339 4.695-4.566 4.943.359.309.678.92.678 1.855 0 1.338-.012 2.419-.012 2.747 0 .268.18.58.688.482A10.02 10.02 0 0 0 22 12.017C22 6.484 17.522 2 12 2Z"
+                  />
+                </svg>
+              </a>
+            </div>
+            <button type="button" class="btn-primary" data-connect-wallet>
+              Connect wallet
+            </button>
+          </div>
+        </div>
+      </div>
+    </header>
+
+    <main id="main" class="site-main" tabindex="-1">
+      <div class="container page">
+        <div class="th-stack">
+          <header class="page-header th-page-header">
+            <p class="section-label">Robinhood Chain · 4663</p>
+            <h1 class="page-title">The threat list.</h1>
+            <p class="page-lead">
+              Two lists. One is MetaMask's, mirrored here so a lookup tells nobody else. The other is ours, and every entry on it was reported by a person and confirmed by a person.
+            </p>
+          </header>
+
+          <section class="th-stats" aria-label="List counts">
+            <div class="panel th-stat-card">
+              <p id="stat-mirrored-count" class="th-stat-value">—</p>
+              <p class="th-stat-label">MIRRORED PHISHING SITES</p>
+              <p class="th-stat-desc">
+                From MetaMask's public list. If it blocks a site you trust, that has to be fixed on their list, not here.
+              </p>
+            </div>
+
+            <div class="panel th-stat-card">
+              <p id="stat-draut-count" class="th-stat-value">—</p>
+              <p class="th-stat-label">CONFIRMED ON DRAUT</p>
+              <p class="th-stat-desc">
+                Reported here, checked against the chain, and signed off by a person.
+              </p>
+            </div>
+          </section>
+
+          <section class="th-section" aria-labelledby="list-table-heading">
+            <h2 id="list-table-heading" class="sr-only">Entries</h2>
+
+            <div class="th-toolbar">
+              <div class="th-search-wrap">
+                <label class="sr-only" for="threats-search">Filter by address or host</label>
+                <input
+                  id="threats-search"
+                  class="th-input"
+                  type="search"
+                  autocomplete="off"
+                  autocapitalize="off"
+                  spellcheck="false"
+                  placeholder="Filter by address or host"
+                />
+              </div>
+              <p id="threats-showing" class="th-count-note"></p>
+            </div>
+
+            <div id="threats-load-notice"></div>
+            <div id="threats-draut-empty" class="th-empty-row" hidden>
+              The list is new. The first confirmed report goes here.
+            </div>
+
+            <div class="th-table-wrap">
+              <table class="th-table">
+                <thead>
+                  <tr>
+                    <th scope="col" class="th-col-kind">Kind</th>
+                    <th scope="col" class="th-col-value">Value</th>
+                    <th scope="col" class="th-col-why">Why</th>
+                    <th scope="col" class="th-col-confirmed">Confirmed</th>
+                  </tr>
+                </thead>
+                <tbody id="threats-tbody"></tbody>
+              </table>
+            </div>
+
+            <p id="threats-no-matches" class="th-empty-row" hidden>
+              Nothing on the list matches that.
+            </p>
+
+            <div class="th-load-more-wrap">
+              <button id="threats-load-more" type="button" class="btn-secondary" hidden>
+                Load more
+              </button>
+            </div>
+          </section>
+
+          <section class="panel th-section" aria-labelledby="proof-heading">
+            <h2 id="proof-heading" class="th-h2">Check that we did not quietly edit it.</h2>
+            <p class="th-section-lead">
+              Our own list carries one fingerprint, published on chain. Change a single entry and the fingerprint changes. Download the list, rebuild the fingerprint yourself, and compare.
+            </p>
+
+            <div class="th-proof-rows">
+              <div class="th-proof-row">
+                <span class="th-proof-label">Root</span>
+                <div id="proof-root-slot" class="th-proof-val-wrap">
+                  <p class="th-proof-val">—</p>
+                </div>
+              </div>
+
+              <div class="th-proof-row">
+                <span class="th-proof-label">Version</span>
+                <div id="proof-version-slot" class="th-proof-val-wrap">
+                  <p class="th-proof-val">—</p>
+                </div>
+              </div>
+
+              <div class="th-proof-row">
+                <span class="th-proof-label">Registry contract</span>
+                <div id="proof-registry-slot" class="th-proof-val-wrap">
+                  <p class="th-proof-val">0xfC5f2E62aAa404146e78BaaB4490f4431711417a</p>
+                </div>
+              </div>
+            </div>
+
+            <div class="th-proof-actions">
+              <button id="download-draut-btn" type="button" class="btn-secondary">
+                Download the list as JSON
+              </button>
+            </div>
+          </section>
+
+          <section id="report" class="panel th-report-panel" aria-labelledby="report-heading">
+            <div class="th-report-head">
+              <h2 id="report-heading" class="th-h2">Report something that hit you.</h2>
+              <p class="th-section-lead">
+                The strongest report is a transaction, because the proof is already on the chain.
+              </p>
+            </div>
+
+            <form id="report-form" class="th-report-form" novalidate>
+              <fieldset class="th-fieldset">
+                <legend class="sr-only">What are you reporting?</legend>
+
+                <label class="th-radio-option">
+                  <input type="radio" name="report-kind" value="tx" checked />
+                  <span>A transaction that took something</span>
+                </label>
+
+                <label class="th-radio-option">
+                  <input type="radio" name="report-kind" value="address" />
+                  <span>An address that asked for or received your money</span>
+                </label>
+
+                <label class="th-radio-option">
+                  <input type="radio" name="report-kind" value="site" />
+                  <span>A site that asked you to sign</span>
+                </label>
+              </fieldset>
+
+              <div class="th-field">
+                <label id="report-value-label" class="th-field-label" for="report-value">
+                  Transaction hash
+                </label>
+                <input
+                  id="report-value"
+                  class="th-input"
+                  type="text"
+                  autocomplete="off"
+                  autocapitalize="off"
+                  spellcheck="false"
+                  pattern="^0x[0-9a-fA-F]{64}$"
+                  placeholder="0x..."
+                />
+              </div>
+
+              <div class="th-field">
+                <div class="th-field-head">
+                  <label class="th-field-label" for="report-note">What happened</label>
+                  <span id="report-note-count" class="th-char-count">0 / 1000</span>
+                </div>
+                <textarea
+                  id="report-note"
+                  class="th-textarea"
+                  maxlength="1000"
+                  placeholder="Describe how it reached you"
+                ></textarea>
+                <p class="th-helper">
+                  One sentence on how it reached you helps more than a long story.
+                </p>
+              </div>
+
+              <div id="report-status" role="status" aria-live="polite"></div>
+
+              <div class="th-form-actions">
+                <button id="report-submit-btn" type="submit" class="btn-primary" disabled>
+                  Send the report
+                </button>
+              </div>
+            </form>
+          </section>
+
+          <section class="th-section" aria-labelledby="your-reports-heading">
+            <h2 id="your-reports-heading" class="section-label th-section-label-tight">Your reports</h2>
+            <div id="your-reports-container"></div>
+          </section>
+        </div>
+      </div>
+    </main>
+
+    <footer class="site-footer">
+      <div class="container">
+        <div class="footer-top">
+          <div class="footer-brand">
+            <a class="brand" href="index.html" aria-label="Draut home">
+              <span data-logo-mark="22" aria-hidden="true"></span>
+              <span class="brand-wordmark">Draut</span>
+            </a>
+            <p class="footer-desc">
+              Reads a wallet request and explains what it would do before you sign. Never promises safety.
+            </p>
+          </div>
+
+          <div class="footer-col">
+            <h2 class="footer-col-title">Tools</h2>
+            <ul class="footer-list">
+              <li><a class="footer-link" href="check.html">Check</a></li>
+              <li><a class="footer-link" href="approvals.html">Approvals</a></li>
+              <li><a class="footer-link" href="threats.html">Threat list</a></li>
+              <li><a class="footer-link" href="account.html">Account</a></li>
+            </ul>
+          </div>
+
+          <div class="footer-col">
+            <h2 class="footer-col-title">Docs</h2>
+            <ul class="footer-list">
+              <li><a class="footer-link" href="docs.html#start-here">Start here</a></li>
+              <li><a class="footer-link" href="docs.html#every-warning-explained">Every warning explained</a></li>
+              <li><a class="footer-link" href="docs.html#what-we-keep">What we keep</a></li>
+              <li><a class="footer-link" href="docs.html#what-draut-cannot-do">What Draut cannot do</a></li>
+            </ul>
+          </div>
+
+          <div class="footer-social">
+            <a
+              class="icon-link"
+              href="https://x.com/Draut_xyz"
+              target="_blank"
+              rel="noopener noreferrer"
+              aria-label="Draut on X"
+            >
+              <svg
+                width="18"
+                height="18"
+                viewBox="0 0 24 24"
+                fill="currentColor"
+                aria-hidden="true"
+                focusable="false"
+              >
+                <path
+                  d="M18.244 2.25h3.308l-7.227 8.26 8.502 11.24H16.17l-5.214-6.817L4.99 21.75H1.68l7.73-8.835L1.254 2.25H8.08l4.713 6.231zm-1.161 17.52h1.833L7.084 4.126H5.117z"
+                />
+              </svg>
+            </a>
+            <a
+              class="icon-link"
+              href="https://github.com/Draut-xyz/Draut"
+              target="_blank"
+              rel="noopener noreferrer"
+              aria-label="Draut on GitHub"
+            >
+              <svg
+                width="18"
+                height="18"
+                viewBox="0 0 24 24"
+                fill="currentColor"
+                aria-hidden="true"
+                focusable="false"
+              >
+                <path
+                  d="M12 2C6.477 2 2 6.484 2 12.017c0 4.425 2.865 8.18 6.839 9.504.5.092.682-.217.682-.483 0-.237-.008-.868-.013-1.703-2.782.605-3.369-1.343-3.369-1.343-.454-1.158-1.11-1.466-1.11-1.466-.908-.62.069-.608.069-.608 1.003.07 1.53 1.032 1.53 1.032.892 1.53 2.341 1.088 2.91.832.092-.647.35-1.088.636-1.338-2.22-.253-4.555-1.113-4.555-4.951 0-1.093.39-1.988 1.029-2.688-.103-.253-.446-1.272.098-2.65 0 0 .84-.27 2.75 1.026A9.564 9.564 0 0 1 12 6.844a9.59 9.59 0 0 1 2.504.337c1.909-1.296 2.747-1.027 2.747-1.027.546 1.379.202 2.398.1 2.651.64.7 1.028 1.595 1.028 2.688 0 3.848-2.339 4.695-4.566 4.943.359.309.678.92.678 1.855 0 1.338-.012 2.419-.012 2.747 0 .268.18.58.688.482A10.02 10.02 0 0 0 22 12.017C22 6.484 17.522 2 12 2Z"
+                />
+              </svg>
+            </a>
+          </div>
+        </div>
+
+        <div class="footer-bottom">
+          <span>DRAUT IS NOT AFFILIATED WITH ROBINHOOD.</span>
+          <span>CHAIN ID 4663</span>
+        </div>
+      </div>
+    </footer>
+
+    <script type="module">
+      import { qs, qsa, logoMark, short } from './js/ui.js';
+      import { wallet, openConnectPanel } from './js/wallet.js';
+
+      for (const slot of qsa('[data-logo-mark]')) {
+        const size = Number(slot.getAttribute('data-logo-mark')) || 22;
+        slot.replaceChildren(logoMark(size));
+      }
+
+      const toggle = qs('[data-menu-toggle]');
+      const drawer = qs('[data-mobile-menu]');
+
+      function setMenuOpen(open) {
+        if (!toggle || !drawer) return;
+        toggle.setAttribute('aria-expanded', String(open));
+        drawer.classList.toggle('is-open', open);
+      }
+
+      if (toggle && drawer) {
+        toggle.addEventListener('click', () => {
+          const isOpen = toggle.getAttribute('aria-expanded') === 'true';
+          setMenuOpen(!isOpen);
+        });
+        document.addEventListener('keydown', (event) => {
+          if (event.key === 'Escape' && toggle.getAttribute('aria-expanded') === 'true') {
+            setMenuOpen(false);
+            toggle.focus();
+          }
+        });
+        window.addEventListener('resize', () => {
+          if (window.innerWidth >= 760) setMenuOpen(false);
+        });
+      }
+
+      const walletButtons = qsa('[data-connect-wallet]');
+
+      function updateWalletButtons(account) {
+        const label = account ? short(account) : 'Connect wallet';
+        for (const btn of walletButtons) {
+          btn.textContent = label;
+          if (account) {
+            btn.setAttribute('title', account);
+            btn.setAttribute('aria-label', `Connected wallet ${short(account)}`);
+          } else {
+            btn.removeAttribute('title');
+            btn.removeAttribute('aria-label');
+          }
+        }
+      }
+
+      wallet.subscribe((state) => updateWalletButtons(state.address));
+      updateWalletButtons(wallet.address);
+
+      for (const btn of walletButtons) {
+        btn.addEventListener('click', () => {
+          openConnectPanel();
+        });
+      }
+    </script>
+    <script type="module" src="./js/threats-page.js"></script>
+  </body>
+</html>

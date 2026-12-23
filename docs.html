@@ -1,0 +1,951 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Docs — Draut</title>
+    <meta
+      name="description"
+      content="Plain-language documentation for Draut on Robinhood Chain: how checks work, what warnings mean, what stays in your browser, limits, and contract addresses."
+    />
+    <link rel="canonical" href="https://draut.xyz/docs.html" />
+    <link rel="icon" type="image/png" href="assets/logo.png" />
+    <link rel="apple-touch-icon" href="assets/logo.png" />
+
+    <meta property="og:title" content="Docs — Draut" />
+    <meta
+      property="og:description"
+      content="Plain-language documentation for Draut on Robinhood Chain: how checks work, what warnings mean, what stays in your browser, limits, and contract addresses."
+    />
+    <meta property="og:type" content="website" />
+    <meta property="og:url" content="https://draut.xyz/docs.html" />
+    <meta property="og:site_name" content="Draut" />
+    <meta property="og:image" content="assets/logo.png" />
+
+    <meta name="twitter:card" content="summary" />
+    <meta name="twitter:site" content="@Draut_xyz" />
+    <meta name="twitter:creator" content="@Draut_xyz" />
+    <meta name="twitter:title" content="Docs — Draut" />
+    <meta
+      name="twitter:description"
+      content="Plain-language documentation for Draut on Robinhood Chain: how checks work, what warnings mean, what stays in your browser, limits, and contract addresses."
+    />
+    <meta name="twitter:image" content="assets/logo.png" />
+
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      rel="stylesheet"
+      href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap"
+    />
+    <link rel="stylesheet" href="css/base.css" />
+    <link rel="stylesheet" href="css/pages.css" />
+    <style>
+      .docs-layout {
+        display: grid;
+        grid-template-columns: 230px minmax(0, 1fr);
+        gap: 48px;
+        align-items: start;
+      }
+
+      /* Sticky table of contents */
+      .docs-toc-col {
+        position: sticky;
+        top: calc(var(--header-height) + 28px);
+      }
+
+      .docs-toc {
+        border: 0;
+        padding: 0;
+        margin: 0;
+      }
+
+      .docs-toc-summary {
+        list-style: none;
+        cursor: pointer;
+        margin: 0 0 12px;
+        padding: 0;
+        font-family: var(--font-mono);
+        font-size: 11px;
+        font-weight: 500;
+        letter-spacing: 0.12em;
+        text-transform: uppercase;
+        color: var(--ink-dim);
+        user-select: none;
+      }
+
+      .docs-toc-summary::-webkit-details-marker {
+        display: none;
+      }
+
+      .docs-toc-chevron {
+        display: none;
+        font-family: var(--font-mono);
+        font-size: 12px;
+        color: var(--ink-dim);
+      }
+
+      .docs-toc-list {
+        list-style: none;
+        margin: 0;
+        padding: 0;
+        display: flex;
+        flex-direction: column;
+        border-left: 1px solid var(--line);
+      }
+
+      .docs-toc-link {
+        display: block;
+        padding: 8px 0 8px 16px;
+        margin-left: -1px;
+        border-left: 2px solid transparent;
+        font-size: 14px;
+        line-height: 1.4;
+        color: var(--ink-dim);
+        transition: opacity 160ms ease;
+      }
+
+      .docs-toc-link:hover,
+      .docs-toc-link.is-active {
+        color: var(--ink);
+        border-left-color: var(--gold);
+      }
+
+      /* Main content column */
+      .docs-content {
+        min-width: 0;
+        max-width: 72ch;
+      }
+
+      .docs-header {
+        padding-bottom: 32px;
+        border-bottom: 1px solid var(--line);
+      }
+
+      .docs-section {
+        scroll-margin-top: calc(var(--header-height) + 28px);
+        padding: 40px 0;
+        border-bottom: 1px solid var(--line);
+        display: flex;
+        flex-direction: column;
+        gap: 16px;
+      }
+
+      .docs-section:last-child {
+        border-bottom: 0;
+        padding-bottom: 0;
+      }
+
+      .docs-h2 {
+        margin: 0;
+        font-family: var(--font-sans);
+        font-size: clamp(24px, 3vw, 30px);
+        font-weight: 600;
+        line-height: 1.15;
+        letter-spacing: -0.02em;
+        color: var(--ink);
+      }
+
+      .docs-p {
+        margin: 0;
+        font-size: 16px;
+        line-height: 1.65;
+        color: var(--ink);
+      }
+
+      .docs-p-dim {
+        color: var(--ink-dim);
+      }
+
+      .docs-callout {
+        margin: 4px 0 0;
+        padding: 14px 16px;
+        border-left: 2px solid var(--gold);
+        background-color: var(--card);
+        font-size: 15px;
+        line-height: 1.55;
+        color: var(--ink);
+      }
+
+      /* Plain list styling */
+      .docs-list {
+        list-style: none;
+        margin: 4px 0 0;
+        padding: 0;
+        border-top: 1px solid var(--line);
+      }
+
+      .docs-list-item {
+        padding: 16px 0;
+        border-bottom: 1px solid var(--line);
+        display: flex;
+        flex-direction: column;
+        gap: 6px;
+      }
+
+      .docs-item-head {
+        margin: 0;
+        font-family: var(--font-sans);
+        font-size: 16px;
+        font-weight: 600;
+        line-height: 1.4;
+        color: var(--ink);
+      }
+
+      .docs-item-body {
+        margin: 0;
+        font-size: 15px;
+        line-height: 1.6;
+        color: var(--ink-dim);
+      }
+
+      /* Dynamic FINDINGS entries */
+      .docs-findings {
+        display: flex;
+        flex-direction: column;
+        border-top: 1px solid var(--line);
+      }
+
+      .docs-finding-card {
+        padding: 20px 0;
+        border-bottom: 1px solid var(--line);
+        display: flex;
+        flex-direction: column;
+        gap: 10px;
+      }
+
+      .docs-finding-meta {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        flex-wrap: wrap;
+      }
+
+      .docs-finding-code {
+        font-family: var(--font-mono);
+        font-size: 12px;
+        font-weight: 500;
+        letter-spacing: 0.04em;
+        color: var(--ink);
+        padding: 3px 8px;
+        border: 1px solid var(--line);
+        border-radius: 6px;
+        background-color: var(--card);
+        word-break: break-all;
+      }
+
+      .docs-finding-title {
+        margin: 0;
+        font-family: var(--font-sans);
+        font-size: 17px;
+        font-weight: 600;
+        line-height: 1.3;
+        color: var(--ink);
+      }
+
+      .docs-finding-row {
+        margin: 0;
+        font-size: 15px;
+        line-height: 1.6;
+        color: var(--ink-dim);
+      }
+
+      .docs-finding-label {
+        font-family: var(--font-mono);
+        font-size: 11px;
+        font-weight: 500;
+        letter-spacing: 0.1em;
+        text-transform: uppercase;
+        color: var(--ink);
+        margin-right: 6px;
+      }
+
+      /* Contract blocks */
+      .docs-contract {
+        display: flex;
+        flex-direction: column;
+        gap: 12px;
+      }
+
+      .docs-contract-top {
+        display: flex;
+        align-items: baseline;
+        justify-content: space-between;
+        gap: 12px;
+        flex-wrap: wrap;
+      }
+
+      .docs-contract-name {
+        margin: 0;
+        font-family: var(--font-sans);
+        font-size: 18px;
+        font-weight: 600;
+        color: var(--ink);
+      }
+
+      .docs-addr-row {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 12px;
+        padding: 12px 14px;
+        border: 1px solid var(--line);
+        border-radius: 10px;
+        background-color: var(--paper);
+      }
+
+      .docs-addr {
+        margin: 0;
+        font-family: var(--font-mono);
+        font-size: 13px;
+        line-height: 1.45;
+        color: var(--ink);
+        word-break: break-all;
+        overflow-wrap: anywhere;
+        min-width: 0;
+      }
+
+      .docs-inline-link {
+        text-decoration: underline;
+        text-underline-offset: 3px;
+        text-decoration-color: var(--stone);
+      }
+
+      .docs-inline-link:hover {
+        color: var(--olive);
+        text-decoration-color: var(--ink);
+      }
+
+      /* Below 860px: collapsed TOC at top */
+      @media (max-width: 859px) {
+        .docs-layout {
+          grid-template-columns: 1fr;
+          gap: 28px;
+        }
+
+        .docs-toc-col {
+          position: static;
+        }
+
+        .docs-toc {
+          background-color: var(--card);
+          border: 1px solid var(--line);
+          border-radius: 12px;
+          padding: 0;
+        }
+
+        .docs-toc-summary {
+          display: flex;
+          align-items: center;
+          justify-content: space-between;
+          margin: 0;
+          padding: 14px 16px;
+          color: var(--ink);
+        }
+
+        .docs-toc-chevron {
+          display: inline-block;
+        }
+
+        .docs-toc[open] .docs-toc-summary {
+          border-bottom: 1px solid var(--line);
+        }
+
+        .docs-toc-list {
+          border-left: 0;
+          padding: 8px 0;
+        }
+
+        .docs-toc-link {
+          border-left: 0;
+          margin-left: 0;
+          padding: 10px 16px;
+        }
+
+        .docs-toc-link:hover,
+        .docs-toc-link.is-active {
+          border-left: 0;
+          background-color: var(--paper);
+        }
+
+        .docs-addr-row {
+          flex-wrap: wrap;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <a class="skip-link" href="#main">Skip to content</a>
+
+    <header class="site-header">
+      <div class="container header-inner">
+        <a class="brand" href="index.html" aria-label="Draut home">
+          <span data-logo-mark="22" aria-hidden="true"></span>
+          <span class="brand-wordmark">Draut</span>
+        </a>
+
+        <nav class="site-nav" aria-label="Primary">
+          <a class="nav-link" href="check.html">Check</a>
+          <a class="nav-link" href="approvals.html">Approvals</a>
+          <a class="nav-link" href="threats.html">Threat list</a>
+          <a class="nav-link" href="docs.html" aria-current="page">Docs</a>
+          <a class="nav-link" href="account.html">Account</a>
+        </nav>
+
+        <div class="header-actions">
+          <div class="social-links">
+            <a
+              class="icon-link"
+              href="https://x.com/Draut_xyz"
+              target="_blank"
+              rel="noopener noreferrer"
+              aria-label="Draut on X"
+            >
+              <svg
+                width="18"
+                height="18"
+                viewBox="0 0 24 24"
+                fill="currentColor"
+                aria-hidden="true"
+                focusable="false"
+              >
+                <path
+                  d="M18.244 2.25h3.308l-7.227 8.26 8.502 11.24H16.17l-5.214-6.817L4.99 21.75H1.68l7.73-8.835L1.254 2.25H8.08l4.713 6.231zm-1.161 17.52h1.833L7.084 4.126H5.117z"
+                />
+              </svg>
+            </a>
+            <a
+              class="icon-link"
+              href="https://github.com/Draut-xyz/Draut"
+              target="_blank"
+              rel="noopener noreferrer"
+              aria-label="Draut on GitHub"
+            >
+              <svg
+                width="18"
+                height="18"
+                viewBox="0 0 24 24"
+                fill="currentColor"
+                aria-hidden="true"
+                focusable="false"
+              >
+                <path
+                  d="M12 2C6.477 2 2 6.484 2 12.017c0 4.425 2.865 8.18 6.839 9.504.5.092.682-.217.682-.483 0-.237-.008-.868-.013-1.703-2.782.605-3.369-1.343-3.369-1.343-.454-1.158-1.11-1.466-1.11-1.466-.908-.62.069-.608.069-.608 1.003.07 1.53 1.032 1.53 1.032.892 1.53 2.341 1.088 2.91.832.092-.647.35-1.088.636-1.338-2.22-.253-4.555-1.113-4.555-4.951 0-1.093.39-1.988 1.029-2.688-.103-.253-.446-1.272.098-2.65 0 0 .84-.27 2.75 1.026A9.564 9.564 0 0 1 12 6.844a9.59 9.59 0 0 1 2.504.337c1.909-1.296 2.747-1.027 2.747-1.027.546 1.379.202 2.398.1 2.651.64.7 1.028 1.595 1.028 2.688 0 3.848-2.339 4.695-4.566 4.943.359.309.678.92.678 1.855 0 1.338-.012 2.419-.012 2.747 0 .268.18.58.688.482A10.02 10.02 0 0 0 22 12.017C22 6.484 17.522 2 12 2Z"
+                />
+              </svg>
+            </a>
+          </div>
+
+          <button type="button" class="btn-primary header-wallet-btn" data-connect-wallet>
+            Connect wallet
+          </button>
+        </div>
+
+        <button
+          type="button"
+          class="menu-toggle"
+          data-menu-toggle
+          aria-expanded="false"
+          aria-controls="mobile-menu"
+          aria-label="Toggle navigation menu"
+        >
+          <svg
+            width="18"
+            height="18"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="1.75"
+            stroke-linecap="round"
+            aria-hidden="true"
+            focusable="false"
+          >
+            <line x1="4" y1="7" x2="20" y2="7" />
+            <line x1="4" y1="12" x2="20" y2="12" />
+            <line x1="4" y1="17" x2="20" y2="17" />
+          </svg>
+        </button>
+      </div>
+
+      <div id="mobile-menu" class="mobile-menu" data-mobile-menu>
+        <div class="container mobile-menu-inner">
+          <nav aria-label="Mobile navigation">
+            <a class="mobile-nav-link" href="check.html">Check</a>
+            <a class="mobile-nav-link" href="approvals.html">Approvals</a>
+            <a class="mobile-nav-link" href="threats.html">Threat list</a>
+            <a class="mobile-nav-link" href="docs.html" aria-current="page">Docs</a>
+            <a class="mobile-nav-link" href="account.html">Account</a>
+          </nav>
+
+          <div class="mobile-menu-footer">
+            <div class="social-links">
+              <a
+                class="icon-link"
+                href="https://x.com/Draut_xyz"
+                target="_blank"
+                rel="noopener noreferrer"
+                aria-label="Draut on X"
+              >
+                <svg
+                  width="18"
+                  height="18"
+                  viewBox="0 0 24 24"
+                  fill="currentColor"
+                  aria-hidden="true"
+                  focusable="false"
+                >
+                  <path
+                    d="M18.244 2.25h3.308l-7.227 8.26 8.502 11.24H16.17l-5.214-6.817L4.99 21.75H1.68l7.73-8.835L1.254 2.25H8.08l4.713 6.231zm-1.161 17.52h1.833L7.084 4.126H5.117z"
+                  />
+                </svg>
+              </a>
+              <a
+                class="icon-link"
+                href="https://github.com/Draut-xyz/Draut"
+                target="_blank"
+                rel="noopener noreferrer"
+                aria-label="Draut on GitHub"
+              >
+                <svg
+                  width="18"
+                  height="18"
+                  viewBox="0 0 24 24"
+                  fill="currentColor"
+                  aria-hidden="true"
+                  focusable="false"
+                >
+                  <path
+                    d="M12 2C6.477 2 2 6.484 2 12.017c0 4.425 2.865 8.18 6.839 9.504.5.092.682-.217.682-.483 0-.237-.008-.868-.013-1.703-2.782.605-3.369-1.343-3.369-1.343-.454-1.158-1.11-1.466-1.11-1.466-.908-.62.069-.608.069-.608 1.003.07 1.53 1.032 1.53 1.032.892 1.53 2.341 1.088 2.91.832.092-.647.35-1.088.636-1.338-2.22-.253-4.555-1.113-4.555-4.951 0-1.093.39-1.988 1.029-2.688-.103-.253-.446-1.272.098-2.65 0 0 .84-.27 2.75 1.026A9.564 9.564 0 0 1 12 6.844a9.59 9.59 0 0 1 2.504.337c1.909-1.296 2.747-1.027 2.747-1.027.546 1.379.202 2.398.1 2.651.64.7 1.028 1.595 1.028 2.688 0 3.848-2.339 4.695-4.566 4.943.359.309.678.92.678 1.855 0 1.338-.012 2.419-.012 2.747 0 .268.18.58.688.482A10.02 10.02 0 0 0 22 12.017C22 6.484 17.522 2 12 2Z"
+                  />
+                </svg>
+              </a>
+            </div>
+            <button type="button" class="btn-primary" data-connect-wallet>
+              Connect wallet
+            </button>
+          </div>
+        </div>
+      </div>
+    </header>
+
+    <main id="main" class="site-main" tabindex="-1">
+      <div class="container page">
+        <div class="docs-layout">
+          <aside class="docs-toc-col" aria-label="On this page">
+            <details id="docs-toc" class="docs-toc" open>
+              <summary class="docs-toc-summary">
+                <span>Contents</span>
+                <span class="docs-toc-chevron" aria-hidden="true">+</span>
+              </summary>
+              <nav aria-label="Table of contents">
+                <ul class="docs-toc-list">
+                  <li><a class="docs-toc-link" href="#start-here">Start here</a></li>
+                  <li><a class="docs-toc-link" href="#every-warning-explained">Every warning explained</a></li>
+                  <li><a class="docs-toc-link" href="#what-we-keep">What we keep</a></li>
+                  <li><a class="docs-toc-link" href="#what-draut-cannot-do">What Draut cannot do</a></li>
+                  <li><a class="docs-toc-link" href="#the-contracts">The contracts</a></li>
+                  <li><a class="docs-toc-link" href="#token">Token</a></li>
+                </ul>
+              </nav>
+            </details>
+          </aside>
+
+          <article class="docs-content">
+            <header class="docs-header">
+              <p class="section-label">Robinhood Chain · 4663</p>
+              <h1 class="page-title">Documentation</h1>
+              <p class="page-lead">
+                How Draut reads a request, what stays in your browser, what every warning means, and where the tool stops.
+              </p>
+            </header>
+
+            <section id="start-here" class="docs-section" aria-labelledby="start-here-heading">
+              <h2 id="start-here-heading" class="docs-h2">Start here</h2>
+              <p class="docs-p">
+                Draut reads a wallet request on Robinhood Chain—a transaction, a signature request, a link, or an address—and explains what it would do in plain language. It decodes calldata and EIP-712 typed data directly in your browser, reads public contract data on chain, and checks hosts and addresses against downloaded threat lists. Each check returns one of three outcomes—Block, Warn, or Allow—so you can review the details before signing in your wallet. Checks are free and need no account, and if you choose to keep a prepaid balance on the <a class="docs-inline-link" href="account.html">account page</a>, the funds stay in a contract you can withdraw from yourself.
+              </p>
+              <p class="docs-p docs-p-dim">
+                Draut does not hold your wallet, intercept signing prompts, reverse transactions, or vouch for the people behind a contract.
+              </p>
+              <p class="docs-callout">
+                ALLOW is not a promise of safety. It means Draut did not flag a known threat or high-risk permission pattern in the request you pasted.
+              </p>
+            </section>
+
+            <section
+              id="every-warning-explained"
+              class="docs-section"
+              aria-labelledby="every-warning-heading"
+            >
+              <h2 id="every-warning-heading" class="docs-h2">Every warning explained</h2>
+              <p class="docs-p docs-p-dim">
+                Entries below are generated directly from the <code>FINDINGS</code> map in <code>js/verdict.js</code> so these descriptions stay tied to the code.
+              </p>
+              <div id="docs-findings-root"></div>
+            </section>
+
+            <section id="what-we-keep" class="docs-section" aria-labelledby="what-we-keep-heading">
+              <h2 id="what-we-keep-heading" class="docs-h2">What we keep</h2>
+              <ul class="docs-list">
+                <li class="docs-list-item">
+                  <p class="docs-item-head">Checks run in your browser</p>
+                  <p class="docs-item-body">
+                    Parsing, calldata decoding, typed-data inspection, lookalike link analysis, and threat-list matching happen locally on your device.
+                  </p>
+                </li>
+                <li class="docs-list-item">
+                  <p class="docs-item-head">What leaves your browser</p>
+                  <p class="docs-item-body">
+                    Only a bare hostname, an address being checked, or a token contract address is ever sent to read public chain state or confirm token details. Pasted calldata, full URLs (paths and query strings), and signature JSON are not sent.
+                  </p>
+                </li>
+                <li class="docs-list-item">
+                  <p class="docs-item-head">What stays on this device</p>
+                  <p class="docs-item-body">
+                    Your last ten checks, any locally saved reports, and any spending keys you create live only in this browser's local storage. Your account sign-in signature stays in memory for the current session only and is never stored or sent anywhere.
+                  </p>
+                </li>
+                <li class="docs-list-item">
+                  <p class="docs-item-head">What a sent report contains</p>
+                  <p class="docs-item-body">
+                    When you submit a report on the <a class="docs-inline-link" href="threats.html#report">threat list page</a> and it reaches the database, it carries only the kind, the value, and the note you wrote. It carries nothing about who sent it.
+                  </p>
+                </li>
+              </ul>
+            </section>
+
+            <section
+              id="what-draut-cannot-do"
+              class="docs-section"
+              aria-labelledby="what-cannot-heading"
+            >
+              <h2 id="what-cannot-heading" class="docs-h2">What Draut cannot do</h2>
+              <ul class="docs-list">
+                <li class="docs-list-item">
+                  <p class="docs-item-head">It cannot tell you whether a project will keep its promises.</p>
+                  <p class="docs-item-body">
+                    Contract code can look ordinary today while the people operating it abandon the project, change terms, or break their word tomorrow.
+                  </p>
+                </li>
+                <li class="docs-list-item">
+                  <p class="docs-item-head">It cannot see intent, only what the code does with your call.</p>
+                  <p class="docs-item-body">
+                    A technically normal transfer or approval can still serve a scam if you were misled about who receives the funds or what you will get back.
+                  </p>
+                </li>
+                <li class="docs-list-item">
+                  <p class="docs-item-head">It cannot protect you after you sign.</p>
+                  <p class="docs-item-body">
+                    Once a transaction settles or a signature leaves your wallet, Draut cannot cancel it, recover funds, or revoke an allowance for you.
+                  </p>
+                </li>
+                <li class="docs-list-item">
+                  <p class="docs-item-head">It will never ask for a seed phrase or a private key.</p>
+                  <p class="docs-item-body">
+                    Draut refuses input that looks like a secret before parsing, storing, or sending anything—anyone asking for those words or hex keys is stealing from you.
+                  </p>
+                </li>
+              </ul>
+            </section>
+
+            <section id="the-contracts" class="docs-section" aria-labelledby="contracts-heading">
+              <h2 id="contracts-heading" class="docs-h2">The contracts</h2>
+
+              <div class="panel docs-contract">
+                <div class="docs-contract-top">
+                  <h3 class="docs-contract-name">DrautRegistry</h3>
+                  <span class="chip">CHAIN 4663</span>
+                </div>
+                <div class="docs-addr-row">
+                  <p class="docs-addr">0xfC5f2E62aAa404146e78BaaB4490f4431711417a</p>
+                  <span data-copy-address="0xfC5f2E62aAa404146e78BaaB4490f4431711417a"></span>
+                </div>
+                <p class="docs-item-body">
+                  Stores the published fingerprint root and version number for Draut's human-confirmed threat list on Robinhood Chain. Anyone can download the list as JSON from the <a class="docs-inline-link" href="threats.html">threat list page</a>, rebuild the fingerprint independently, and compare it against the on-chain root.
+                </p>
+              </div>
+
+              <div class="panel docs-contract">
+                <div class="docs-contract-top">
+                  <h3 class="docs-contract-name">DrautPayments</h3>
+                  <span class="chip">CHAIN 4663</span>
+                </div>
+                <div class="docs-addr-row">
+                  <p class="docs-addr">0x3ec771D484174b3341d5e49078a839Fd4C4eAd39</p>
+                  <span data-copy-address="0x3ec771D484174b3341d5e49078a839Fd4C4eAd39"></span>
+                </div>
+                <p class="docs-item-body">
+                  Holds optional prepaid ETH balances on Robinhood Chain and tracks per-address nonces for signed spending keys. Each wallet can deposit funds and withdraw its own balance directly at any time without asking Draut for permission.
+                </p>
+              </div>
+
+              <p class="docs-callout">
+                These contracts are not audited.
+              </p>
+            </section>
+
+            <section id="token" class="docs-section" aria-labelledby="token-heading">
+              <h2 id="token-heading" class="docs-h2">Token</h2>
+              <p class="docs-p">Nothing to announce yet.</p>
+            </section>
+          </article>
+        </div>
+      </div>
+    </main>
+
+    <footer class="site-footer">
+      <div class="container">
+        <div class="footer-top">
+          <div class="footer-brand">
+            <a class="brand" href="index.html" aria-label="Draut home">
+              <span data-logo-mark="22" aria-hidden="true"></span>
+              <span class="brand-wordmark">Draut</span>
+            </a>
+            <p class="footer-desc">
+              Reads a wallet request and explains what it would do before you sign. Never promises safety.
+            </p>
+          </div>
+
+          <div class="footer-col">
+            <h2 class="footer-col-title">Tools</h2>
+            <ul class="footer-list">
+              <li><a class="footer-link" href="check.html">Check</a></li>
+              <li><a class="footer-link" href="approvals.html">Approvals</a></li>
+              <li><a class="footer-link" href="threats.html">Threat list</a></li>
+              <li><a class="footer-link" href="account.html">Account</a></li>
+            </ul>
+          </div>
+
+          <div class="footer-col">
+            <h2 class="footer-col-title">Docs</h2>
+            <ul class="footer-list">
+              <li><a class="footer-link" href="#start-here">Start here</a></li>
+              <li><a class="footer-link" href="#every-warning-explained">Every warning explained</a></li>
+              <li><a class="footer-link" href="#what-we-keep">What we keep</a></li>
+              <li><a class="footer-link" href="#what-draut-cannot-do">What Draut cannot do</a></li>
+            </ul>
+          </div>
+
+          <div class="footer-social">
+            <a
+              class="icon-link"
+              href="https://x.com/Draut_xyz"
+              target="_blank"
+              rel="noopener noreferrer"
+              aria-label="Draut on X"
+            >
+              <svg
+                width="18"
+                height="18"
+                viewBox="0 0 24 24"
+                fill="currentColor"
+                aria-hidden="true"
+                focusable="false"
+              >
+                <path
+                  d="M18.244 2.25h3.308l-7.227 8.26 8.502 11.24H16.17l-5.214-6.817L4.99 21.75H1.68l7.73-8.835L1.254 2.25H8.08l4.713 6.231zm-1.161 17.52h1.833L7.084 4.126H5.117z"
+                />
+              </svg>
+            </a>
+            <a
+              class="icon-link"
+              href="https://github.com/Draut-xyz/Draut"
+              target="_blank"
+              rel="noopener noreferrer"
+              aria-label="Draut on GitHub"
+            >
+              <svg
+                width="18"
+                height="18"
+                viewBox="0 0 24 24"
+                fill="currentColor"
+                aria-hidden="true"
+                focusable="false"
+              >
+                <path
+                  d="M12 2C6.477 2 2 6.484 2 12.017c0 4.425 2.865 8.18 6.839 9.504.5.092.682-.217.682-.483 0-.237-.008-.868-.013-1.703-2.782.605-3.369-1.343-3.369-1.343-.454-1.158-1.11-1.466-1.11-1.466-.908-.62.069-.608.069-.608 1.003.07 1.53 1.032 1.53 1.032.892 1.53 2.341 1.088 2.91.832.092-.647.35-1.088.636-1.338-2.22-.253-4.555-1.113-4.555-4.951 0-1.093.39-1.988 1.029-2.688-.103-.253-.446-1.272.098-2.65 0 0 .84-.27 2.75 1.026A9.564 9.564 0 0 1 12 6.844a9.59 9.59 0 0 1 2.504.337c1.909-1.296 2.747-1.027 2.747-1.027.546 1.379.202 2.398.1 2.651.64.7 1.028 1.595 1.028 2.688 0 3.848-2.339 4.695-4.566 4.943.359.309.678.92.678 1.855 0 1.338-.012 2.419-.012 2.747 0 .268.18.58.688.482A10.02 10.02 0 0 0 22 12.017C22 6.484 17.522 2 12 2Z"
+                />
+              </svg>
+            </a>
+          </div>
+        </div>
+
+        <div class="footer-bottom">
+          <span>DRAUT IS NOT AFFILIATED WITH ROBINHOOD.</span>
+          <span>CHAIN ID 4663</span>
+        </div>
+      </div>
+    </footer>
+
+    <script type="module">
+      import { qs, qsa, el, copyButton, logoMark, short } from './js/ui.js';
+      import { wallet, openConnectPanel } from './js/wallet.js';
+      import { FINDINGS } from './js/verdict.js';
+
+      // Render inline SVG logo marks.
+      for (const slot of qsa('[data-logo-mark]')) {
+        const size = Number(slot.getAttribute('data-logo-mark')) || 22;
+        slot.replaceChildren(logoMark(size));
+      }
+
+      // Mount copy buttons for contract addresses.
+      for (const slot of qsa('[data-copy-address]')) {
+        const address = slot.getAttribute('data-copy-address') || '';
+        if (address) {
+          slot.replaceChildren(copyButton(address, 'Copy'));
+        }
+      }
+
+      // Mobile navigation drawer.
+      const toggle = qs('[data-menu-toggle]');
+      const drawer = qs('[data-mobile-menu]');
+
+      function setMenuOpen(open) {
+        if (!toggle || !drawer) return;
+        toggle.setAttribute('aria-expanded', String(open));
+        drawer.classList.toggle('is-open', open);
+      }
+
+      if (toggle && drawer) {
+        toggle.addEventListener('click', () => {
+          const isOpen = toggle.getAttribute('aria-expanded') === 'true';
+          setMenuOpen(!isOpen);
+        });
+        document.addEventListener('keydown', (event) => {
+          if (event.key === 'Escape' && toggle.getAttribute('aria-expanded') === 'true') {
+            setMenuOpen(false);
+            toggle.focus();
+          }
+        });
+        window.addEventListener('resize', () => {
+          if (window.innerWidth >= 760) setMenuOpen(false);
+        });
+      }
+
+      // Header wallet buttons.
+      const walletButtons = qsa('[data-connect-wallet]');
+      function updateWalletButtons(account) {
+        const label = account ? short(account) : 'Connect wallet';
+        for (const btn of walletButtons) {
+          btn.textContent = label;
+          if (account) {
+            btn.setAttribute('title', account);
+            btn.setAttribute('aria-label', `Connected wallet ${short(account)}`);
+          } else {
+            btn.removeAttribute('title');
+            btn.removeAttribute('aria-label');
+          }
+        }
+      }
+      wallet.subscribe((state) => updateWalletButtons(state.address));
+      updateWalletButtons(wallet.address);
+      for (const btn of walletButtons) {
+        btn.addEventListener('click', () => openConnectPanel());
+      }
+
+      // Collapse TOC below 860px and keep open on desktop.
+      const toc = /** @type {HTMLDetailsElement | null} */ (qs('#docs-toc'));
+      const chevron = qs('.docs-toc-chevron');
+      const mobileQuery = window.matchMedia('(max-width: 859px)');
+
+      function syncTocForViewport() {
+        if (!toc) return;
+        toc.open = !mobileQuery.matches;
+        if (chevron) {
+          chevron.textContent = toc.open ? '−' : '+';
+        }
+      }
+
+      if (toc) {
+        toc.addEventListener('toggle', () => {
+          if (chevron) {
+            chevron.textContent = toc.open ? '−' : '+';
+          }
+        });
+        if (typeof mobileQuery.addEventListener === 'function') {
+          mobileQuery.addEventListener('change', syncTocForViewport);
+        }
+        syncTocForViewport();
+
+        for (const link of qsa('.docs-toc-link', toc)) {
+          link.addEventListener('click', () => {
+            if (mobileQuery.matches) {
+              toc.open = false;
+            }
+          });
+        }
+      }
+
+      // Highlight active section in table of contents.
+      const tocLinks = qsa('.docs-toc-link');
+      const sections = qsa('.docs-section');
+      function setActiveLink(id) {
+        for (const link of tocLinks) {
+          const isMatch = link.getAttribute('href') === `#${id}`;
+          link.classList.toggle('is-active', isMatch);
+        }
+      }
+
+      if (sections.length > 0 && typeof IntersectionObserver === 'function') {
+        const observer = new IntersectionObserver(
+          (entries) => {
+            for (const entry of entries) {
+              if (entry.isIntersecting && entry.target.id) {
+                setActiveLink(entry.target.id);
+                break;
+              }
+            }
+          },
+          { rootMargin: '-20% 0px -65% 0px', threshold: 0 }
+        );
+        for (const section of sections) {
+          observer.observe(section);
+        }
+        setActiveLink(window.location.hash ? window.location.hash.slice(1) : sections[0].id);
+      }
+
+      // Generate "Every warning explained" directly from FINDINGS in js/verdict.js.
+      function renderFindingsFromMap(findingsSource) {
+        const root = qs('#docs-findings-root');
+        if (!root) return;
+
+        const entries = Object.entries(findingsSource);
+        const list = el('div', { class: 'docs-findings' });
+
+        for (const [code, item] of entries) {
+          const title = String(item.title || code);
+          const severity = String(item.severity || '').toUpperCase();
+          const body = String(item.body || '');
+
+          const metaChildren = [el('span', { class: 'docs-finding-code', text: code })];
+          if (severity) {
+            metaChildren.push(el('span', { class: 'chip', text: severity }));
+          }
+
+          const cardChildren = [
+            el('div', { class: 'docs-finding-meta' }, metaChildren),
+            el('h3', { class: 'docs-finding-title', text: title }),
+          ];
+          if (body) {
+            cardChildren.push(el('p', { class: 'docs-finding-row', text: body }));
+          }
+
+          list.appendChild(
+            el(
+              'article',
+              {
+                class: 'docs-finding-card',
+                id: `finding-${code.toLowerCase().replace(/[^a-z0-9]+/g, '-')}`,
+              },
+              cardChildren
+            )
+          );
+        }
+
+        root.replaceChildren(list);
+      }
+
+      renderFindingsFromMap(FINDINGS);
+    </script>
+  </body>
+</html>

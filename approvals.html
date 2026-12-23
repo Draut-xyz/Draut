@@ -1,0 +1,642 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Approvals — Draut</title>
+    <meta
+      name="description"
+      content="See which contracts and addresses have permission to move your ERC-20 tokens on Robinhood Chain, and revoke them one at a time."
+    />
+    <link rel="canonical" href="https://draut.xyz/approvals.html" />
+    <link rel="icon" type="image/png" href="assets/logo.png" />
+    <link rel="apple-touch-icon" href="assets/logo.png" />
+
+    <meta property="og:title" content="Approvals — Draut" />
+    <meta
+      property="og:description"
+      content="See which contracts and addresses have permission to move your ERC-20 tokens on Robinhood Chain, and revoke them one at a time."
+    />
+    <meta property="og:type" content="website" />
+    <meta property="og:url" content="https://draut.xyz/approvals.html" />
+    <meta property="og:site_name" content="Draut" />
+    <meta property="og:image" content="assets/logo.png" />
+
+    <meta name="twitter:card" content="summary" />
+    <meta name="twitter:site" content="@Draut_xyz" />
+    <meta name="twitter:creator" content="@Draut_xyz" />
+    <meta name="twitter:title" content="Approvals — Draut" />
+    <meta
+      name="twitter:description"
+      content="See which contracts and addresses have permission to move your ERC-20 tokens on Robinhood Chain, and revoke them one at a time."
+    />
+    <meta name="twitter:image" content="assets/logo.png" />
+
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      rel="stylesheet"
+      href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap"
+    />
+    <link rel="stylesheet" href="css/base.css" />
+    <link rel="stylesheet" href="css/pages.css" />
+    <style>
+      .ap-stack {
+        display: flex;
+        flex-direction: column;
+        gap: 24px;
+      }
+
+      .ap-honesty {
+        margin: 12px 0 0;
+        max-width: 68ch;
+        font-size: 14px;
+        line-height: 1.5;
+        color: var(--ink-dim);
+      }
+
+      .ap-empty-panel {
+        display: flex;
+        flex-direction: column;
+        align-items: flex-start;
+        gap: 16px;
+        max-width: 640px;
+      }
+
+      .ap-empty-copy {
+        margin: 0;
+        font-size: 15px;
+        line-height: 1.55;
+        color: var(--ink-dim);
+      }
+
+      .ap-status-panel {
+        display: flex;
+        flex-direction: column;
+        gap: 8px;
+        max-width: 640px;
+      }
+
+      .ap-label {
+        margin: 0;
+        font-family: var(--font-mono);
+        font-size: 11px;
+        font-weight: 500;
+        letter-spacing: 0.12em;
+        text-transform: uppercase;
+        color: var(--ink-dim);
+      }
+
+      .ap-progress-text {
+        margin: 0;
+        font-family: var(--font-mono);
+        font-size: 14px;
+        font-variant-numeric: tabular-nums;
+        color: var(--ink);
+      }
+
+      .ap-notice {
+        margin: 0;
+        padding: 12px 14px;
+        border-left: 2px solid var(--gold);
+        background-color: var(--card);
+        font-size: 14px;
+        line-height: 1.5;
+        color: var(--ink);
+      }
+
+      .ap-manual-panel {
+        display: flex;
+        flex-direction: column;
+        gap: 12px;
+        max-width: 680px;
+      }
+
+      .ap-textarea {
+        display: block;
+        width: 100%;
+        min-height: 128px;
+        padding: 14px;
+        border: 1px solid var(--line);
+        border-radius: 10px;
+        background-color: var(--paper);
+        color: var(--ink);
+        font-family: var(--font-mono);
+        font-size: 13px;
+        line-height: 1.5;
+        resize: vertical;
+        transition: opacity 160ms ease;
+      }
+
+      .ap-textarea::placeholder {
+        color: var(--ink-dim);
+      }
+
+      .ap-textarea:hover {
+        border-color: var(--stone);
+      }
+
+      .ap-textarea:focus {
+        outline: none;
+        border-color: var(--ink);
+      }
+
+      .ap-textarea:focus-visible {
+        outline: 2px solid var(--gold);
+        outline-offset: 2px;
+      }
+
+      .ap-helper {
+        margin: 0;
+        font-size: 13px;
+        line-height: 1.45;
+        color: var(--ink-dim);
+      }
+
+      .ap-actions {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        flex-wrap: wrap;
+      }
+
+      .ap-results-bar {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 12px;
+        flex-wrap: wrap;
+      }
+
+      .ap-count {
+        margin: 0;
+        font-family: var(--font-mono);
+        font-size: 11px;
+        font-weight: 500;
+        letter-spacing: 0.12em;
+        text-transform: uppercase;
+        color: var(--ink-dim);
+      }
+
+      .ap-table-wrap {
+        width: 100%;
+        border: 1px solid var(--line);
+        border-radius: 12px;
+        background-color: var(--card);
+        overflow-x: auto;
+      }
+
+      .ap-table {
+        width: 100%;
+        border-collapse: collapse;
+        text-align: left;
+      }
+
+      .ap-table thead th {
+        padding: 12px 14px;
+        border-bottom: 1px solid var(--line);
+        background-color: var(--paper);
+        font-family: var(--font-mono);
+        font-size: 11px;
+        font-weight: 500;
+        letter-spacing: 0.1em;
+        text-transform: uppercase;
+        color: var(--ink-dim);
+        white-space: nowrap;
+      }
+
+      .ap-table tbody td {
+        padding: 16px 14px;
+        border-bottom: 1px solid var(--line);
+        vertical-align: top;
+      }
+
+      .ap-table tbody tr:last-child td {
+        border-bottom: 0;
+      }
+
+      .ap-row-revoked {
+        opacity: 0.72;
+      }
+
+      .ap-token-cell,
+      .ap-spender-cell,
+      .ap-risk-cell,
+      .ap-action-cell {
+        display: flex;
+        flex-direction: column;
+        align-items: flex-start;
+        gap: 6px;
+      }
+
+      .ap-token-name {
+        font-size: 14px;
+        font-weight: 600;
+        color: var(--ink);
+        line-height: 1.35;
+      }
+
+      .ap-spender-row {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        flex-wrap: wrap;
+      }
+
+      .ap-mono-addr {
+        font-family: var(--font-mono);
+        font-size: 11.5px;
+        line-height: 1.4;
+        color: var(--ink-dim);
+        word-break: break-all;
+        overflow-wrap: anywhere;
+      }
+
+      @media (min-width: 1080px) {
+        .ap-mono-addr {
+          white-space: nowrap;
+          word-break: normal;
+          overflow-wrap: normal;
+        }
+      }
+
+      .ap-spender-kind {
+        font-family: var(--font-mono);
+        font-size: 11px;
+        letter-spacing: 0.06em;
+        text-transform: uppercase;
+        color: var(--olive);
+      }
+
+      .ap-allowance {
+        font-family: var(--font-mono);
+        font-size: 13px;
+        font-weight: 500;
+        font-variant-numeric: tabular-nums;
+        color: var(--ink);
+        white-space: nowrap;
+      }
+
+      .ap-table .verdict-tag-block {
+        border: 1px solid var(--ink);
+        background-color: var(--ink);
+        color: var(--paper);
+        border-radius: 0;
+      }
+
+      .ap-risk-reason {
+        font-size: 12px;
+        line-height: 1.4;
+        color: var(--ink-dim);
+      }
+
+      .ap-revoke-btn {
+        min-width: 92px;
+      }
+
+      .ap-revoked-label {
+        font-family: var(--font-mono);
+        font-size: 11px;
+        font-weight: 500;
+        letter-spacing: 0.1em;
+        text-transform: uppercase;
+        color: var(--ink-dim);
+      }
+
+      .ap-row-error {
+        margin: 0;
+        max-width: 240px;
+        padding: 6px 8px;
+        border-left: 2px solid var(--gold);
+        background-color: var(--paper);
+        font-size: 12px;
+        line-height: 1.4;
+        color: var(--ink);
+      }
+
+      @media (max-width: 759px) {
+        .ap-table-wrap {
+          border: 0;
+          border-radius: 0;
+          background-color: transparent;
+          overflow: visible;
+        }
+
+        .ap-table,
+        .ap-table tbody,
+        .ap-table tr,
+        .ap-table td {
+          display: block;
+          width: 100%;
+        }
+
+        .ap-table thead {
+          display: none;
+        }
+
+        .ap-table tbody {
+          display: flex;
+          flex-direction: column;
+          gap: 14px;
+        }
+
+        .ap-table tbody tr {
+          border: 1px solid var(--line);
+          border-radius: 12px;
+          background-color: var(--card);
+          padding: 16px;
+          display: flex;
+          flex-direction: column;
+          gap: 12px;
+        }
+
+        .ap-table tbody td {
+          padding: 0;
+          border-bottom: 0;
+          display: flex;
+          flex-direction: column;
+          gap: 4px;
+        }
+
+        .ap-table tbody td::before {
+          content: attr(data-label);
+          font-family: var(--font-mono);
+          font-size: 11px;
+          font-weight: 500;
+          letter-spacing: 0.1em;
+          text-transform: uppercase;
+          color: var(--ink-dim);
+        }
+
+        .ap-allowance {
+          white-space: normal;
+        }
+
+        .ap-revoke-btn {
+          width: 100%;
+          min-height: 44px;
+        }
+
+        .ap-row-error {
+          max-width: none;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <a class="skip-link" href="#main">Skip to content</a>
+
+    <header class="site-header">
+      <div class="container header-inner">
+        <a class="brand" href="index.html" aria-label="Draut home">
+          <span data-logo-mark="22" aria-hidden="true"></span>
+          <span class="brand-wordmark">Draut</span>
+        </a>
+
+        <nav class="site-nav" aria-label="Primary">
+          <a class="nav-link" href="check.html">Check</a>
+          <a class="nav-link" href="approvals.html" aria-current="page">Approvals</a>
+          <a class="nav-link" href="threats.html">Threat list</a>
+          <a class="nav-link" href="docs.html">Docs</a>
+          <a class="nav-link" href="account.html">Account</a>
+        </nav>
+
+        <div class="header-actions">
+          <div class="social-links">
+            <a
+              class="icon-link"
+              href="https://x.com/Draut_xyz"
+              target="_blank"
+              rel="noopener noreferrer"
+              aria-label="Draut on X"
+            >
+              <svg
+                width="18"
+                height="18"
+                viewBox="0 0 24 24"
+                fill="currentColor"
+                aria-hidden="true"
+                focusable="false"
+              >
+                <path
+                  d="M18.244 2.25h3.308l-7.227 8.26 8.502 11.24H16.17l-5.214-6.817L4.99 21.75H1.68l7.73-8.835L1.254 2.25H8.08l4.713 6.231zm-1.161 17.52h1.833L7.084 4.126H5.117z"
+                />
+              </svg>
+            </a>
+            <a
+              class="icon-link"
+              href="https://github.com/Draut-xyz/Draut"
+              target="_blank"
+              rel="noopener noreferrer"
+              aria-label="Draut on GitHub"
+            >
+              <svg
+                width="18"
+                height="18"
+                viewBox="0 0 24 24"
+                fill="currentColor"
+                aria-hidden="true"
+                focusable="false"
+              >
+                <path
+                  d="M12 2C6.477 2 2 6.484 2 12.017c0 4.425 2.865 8.18 6.839 9.504.5.092.682-.217.682-.483 0-.237-.008-.868-.013-1.703-2.782.605-3.369-1.343-3.369-1.343-.454-1.158-1.11-1.466-1.11-1.466-.908-.62.069-.608.069-.608 1.003.07 1.53 1.032 1.53 1.032.892 1.53 2.341 1.088 2.91.832.092-.647.35-1.088.636-1.338-2.22-.253-4.555-1.113-4.555-4.951 0-1.093.39-1.988 1.029-2.688-.103-.253-.446-1.272.098-2.65 0 0 .84-.27 2.75 1.026A9.564 9.564 0 0 1 12 6.844a9.59 9.59 0 0 1 2.504.337c1.909-1.296 2.747-1.027 2.747-1.027.546 1.379.202 2.398.1 2.651.64.7 1.028 1.595 1.028 2.688 0 3.848-2.339 4.695-4.566 4.943.359.309.678.92.678 1.855 0 1.338-.012 2.419-.012 2.747 0 .268.18.58.688.482A10.02 10.02 0 0 0 22 12.017C22 6.484 17.522 2 12 2Z"
+                />
+              </svg>
+            </a>
+          </div>
+
+          <button type="button" class="btn-primary header-wallet-btn" data-connect-wallet>
+            Connect wallet
+          </button>
+        </div>
+
+        <button
+          type="button"
+          class="menu-toggle"
+          data-menu-toggle
+          aria-expanded="false"
+          aria-controls="mobile-menu"
+          aria-label="Toggle navigation menu"
+        >
+          <svg
+            width="18"
+            height="18"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="1.75"
+            stroke-linecap="round"
+            aria-hidden="true"
+            focusable="false"
+          >
+            <line x1="4" y1="7" x2="20" y2="7" />
+            <line x1="4" y1="12" x2="20" y2="12" />
+            <line x1="4" y1="17" x2="20" y2="17" />
+          </svg>
+        </button>
+      </div>
+
+      <div id="mobile-menu" class="mobile-menu" data-mobile-menu>
+        <div class="container mobile-menu-inner">
+          <nav aria-label="Mobile navigation">
+            <a class="mobile-nav-link" href="check.html">Check</a>
+            <a class="mobile-nav-link" href="approvals.html" aria-current="page">Approvals</a>
+            <a class="mobile-nav-link" href="threats.html">Threat list</a>
+            <a class="mobile-nav-link" href="docs.html">Docs</a>
+            <a class="mobile-nav-link" href="account.html">Account</a>
+          </nav>
+
+          <div class="mobile-menu-footer">
+            <div class="social-links">
+              <a
+                class="icon-link"
+                href="https://x.com/Draut_xyz"
+                target="_blank"
+                rel="noopener noreferrer"
+                aria-label="Draut on X"
+              >
+                <svg
+                  width="18"
+                  height="18"
+                  viewBox="0 0 24 24"
+                  fill="currentColor"
+                  aria-hidden="true"
+                  focusable="false"
+                >
+                  <path
+                    d="M18.244 2.25h3.308l-7.227 8.26 8.502 11.24H16.17l-5.214-6.817L4.99 21.75H1.68l7.73-8.835L1.254 2.25H8.08l4.713 6.231zm-1.161 17.52h1.833L7.084 4.126H5.117z"
+                  />
+                </svg>
+              </a>
+              <a
+                class="icon-link"
+                href="https://github.com/Draut-xyz/Draut"
+                target="_blank"
+                rel="noopener noreferrer"
+                aria-label="Draut on GitHub"
+              >
+                <svg
+                  width="18"
+                  height="18"
+                  viewBox="0 0 24 24"
+                  fill="currentColor"
+                  aria-hidden="true"
+                  focusable="false"
+                >
+                  <path
+                    d="M12 2C6.477 2 2 6.484 2 12.017c0 4.425 2.865 8.18 6.839 9.504.5.092.682-.217.682-.483 0-.237-.008-.868-.013-1.703-2.782.605-3.369-1.343-3.369-1.343-.454-1.158-1.11-1.466-1.11-1.466-.908-.62.069-.608.069-.608 1.003.07 1.53 1.032 1.53 1.032.892 1.53 2.341 1.088 2.91.832.092-.647.35-1.088.636-1.338-2.22-.253-4.555-1.113-4.555-4.951 0-1.093.39-1.988 1.029-2.688-.103-.253-.446-1.272.098-2.65 0 0 .84-.27 2.75 1.026A9.564 9.564 0 0 1 12 6.844a9.59 9.59 0 0 1 2.504.337c1.909-1.296 2.747-1.027 2.747-1.027.546 1.379.202 2.398.1 2.651.64.7 1.028 1.595 1.028 2.688 0 3.848-2.339 4.695-4.566 4.943.359.309.678.92.678 1.855 0 1.338-.012 2.419-.012 2.747 0 .268.18.58.688.482A10.02 10.02 0 0 0 22 12.017C22 6.484 17.522 2 12 2Z"
+                  />
+                </svg>
+              </a>
+            </div>
+            <button type="button" class="btn-primary" data-connect-wallet>
+              Connect wallet
+            </button>
+          </div>
+        </div>
+      </div>
+    </header>
+
+    <main id="main" class="site-main" tabindex="-1">
+      <div class="container page">
+        <div class="ap-stack">
+          <header class="page-header">
+            <p class="section-label">Robinhood Chain · 4663</p>
+            <h1 class="page-title">Token approvals</h1>
+            <p class="ap-honesty">
+              This reads only what this chain's history shows. An approval on another chain, or one this node has forgotten, will not appear here.
+            </p>
+          </header>
+
+          <div id="approvals-root"></div>
+        </div>
+      </div>
+    </main>
+
+    <footer class="site-footer">
+      <div class="container">
+        <div class="footer-top">
+          <div class="footer-brand">
+            <a class="brand" href="index.html" aria-label="Draut home">
+              <span data-logo-mark="22" aria-hidden="true"></span>
+              <span class="brand-wordmark">Draut</span>
+            </a>
+            <p class="footer-desc">
+              Reads a wallet request and explains what it would do before you sign. Never promises safety.
+            </p>
+          </div>
+
+          <div class="footer-col">
+            <h2 class="footer-col-title">Tools</h2>
+            <ul class="footer-list">
+              <li><a class="footer-link" href="check.html">Check</a></li>
+              <li><a class="footer-link" href="approvals.html">Approvals</a></li>
+              <li><a class="footer-link" href="threats.html">Threat list</a></li>
+              <li><a class="footer-link" href="account.html">Account</a></li>
+            </ul>
+          </div>
+
+          <div class="footer-col">
+            <h2 class="footer-col-title">Docs</h2>
+            <ul class="footer-list">
+              <li><a class="footer-link" href="docs.html#start-here">Start here</a></li>
+              <li><a class="footer-link" href="docs.html#every-warning-explained">Every warning explained</a></li>
+              <li><a class="footer-link" href="docs.html#what-we-keep">What we keep</a></li>
+              <li><a class="footer-link" href="docs.html#what-draut-cannot-do">What Draut cannot do</a></li>
+            </ul>
+          </div>
+
+          <div class="footer-social">
+            <a
+              class="icon-link"
+              href="https://x.com/Draut_xyz"
+              target="_blank"
+              rel="noopener noreferrer"
+              aria-label="Draut on X"
+            >
+              <svg
+                width="18"
+                height="18"
+                viewBox="0 0 24 24"
+                fill="currentColor"
+                aria-hidden="true"
+                focusable="false"
+              >
+                <path
+                  d="M18.244 2.25h3.308l-7.227 8.26 8.502 11.24H16.17l-5.214-6.817L4.99 21.75H1.68l7.73-8.835L1.254 2.25H8.08l4.713 6.231zm-1.161 17.52h1.833L7.084 4.126H5.117z"
+                />
+              </svg>
+            </a>
+            <a
+              class="icon-link"
+              href="https://github.com/Draut-xyz/Draut"
+              target="_blank"
+              rel="noopener noreferrer"
+              aria-label="Draut on GitHub"
+            >
+              <svg
+                width="18"
+                height="18"
+                viewBox="0 0 24 24"
+                fill="currentColor"
+                aria-hidden="true"
+                focusable="false"
+              >
+                <path
+                  d="M12 2C6.477 2 2 6.484 2 12.017c0 4.425 2.865 8.18 6.839 9.504.5.092.682-.217.682-.483 0-.237-.008-.868-.013-1.703-2.782.605-3.369-1.343-3.369-1.343-.454-1.158-1.11-1.466-1.11-1.466-.908-.62.069-.608.069-.608 1.003.07 1.53 1.032 1.53 1.032.892 1.53 2.341 1.088 2.91.832.092-.647.35-1.088.636-1.338-2.22-.253-4.555-1.113-4.555-4.951 0-1.093.39-1.988 1.029-2.688-.103-.253-.446-1.272.098-2.65 0 0 .84-.27 2.75 1.026A9.564 9.564 0 0 1 12 6.844a9.59 9.59 0 0 1 2.504.337c1.909-1.296 2.747-1.027 2.747-1.027.546 1.379.202 2.398.1 2.651.64.7 1.028 1.595 1.028 2.688 0 3.848-2.339 4.695-4.566 4.943.359.309.678.92.678 1.855 0 1.338-.012 2.419-.012 2.747 0 .268.18.58.688.482A10.02 10.02 0 0 0 22 12.017C22 6.484 17.522 2 12 2Z"
+                />
+              </svg>
+            </a>
+          </div>
+        </div>
+
+        <div class="footer-bottom">
+          <span>DRAUT IS NOT AFFILIATED WITH ROBINHOOD.</span>
+          <span>CHAIN ID 4663</span>
+        </div>
+      </div>
+    </footer>
+
+    <script type="module" src="./js/approvals.js"></script>
+  </body>
+</html>

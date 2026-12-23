@@ -1,0 +1,699 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Your account — Draut</title>
+    <meta
+      name="description"
+      content="Checks are free and need no account. Manage your prepaid Draut balance and spending keys on Robinhood Chain."
+    />
+    <link rel="canonical" href="https://draut.xyz/account.html" />
+    <link rel="icon" type="image/png" href="assets/logo.png" />
+    <link rel="apple-touch-icon" href="assets/logo.png" />
+
+    <meta property="og:title" content="Your account — Draut" />
+    <meta
+      property="og:description"
+      content="Checks are free and need no account. Manage your prepaid Draut balance and spending keys on Robinhood Chain."
+    />
+    <meta property="og:type" content="website" />
+    <meta property="og:url" content="https://draut.xyz/account.html" />
+    <meta property="og:site_name" content="Draut" />
+    <meta property="og:image" content="assets/logo.png" />
+
+    <meta name="twitter:card" content="summary" />
+    <meta name="twitter:site" content="@Draut_xyz" />
+    <meta name="twitter:creator" content="@Draut_xyz" />
+    <meta name="twitter:title" content="Your account — Draut" />
+    <meta
+      name="twitter:description"
+      content="Checks are free and need no account. Manage your prepaid Draut balance and spending keys on Robinhood Chain."
+    />
+    <meta name="twitter:image" content="assets/logo.png" />
+
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      rel="stylesheet"
+      href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap"
+    />
+    <link rel="stylesheet" href="css/base.css" />
+    <link rel="stylesheet" href="css/pages.css" />
+    <style>
+      .ac-stack {
+        display: flex;
+        flex-direction: column;
+        gap: 24px;
+        max-width: 780px;
+      }
+
+      .ac-stack [hidden] {
+        display: none !important;
+      }
+
+      .ac-page-header {
+        margin-bottom: 0;
+      }
+
+      /* Signed-out state */
+      .ac-signed-out {
+        display: flex;
+        flex-direction: column;
+        gap: 20px;
+        align-items: flex-start;
+      }
+
+      .ac-promises {
+        list-style: none;
+        margin: 0;
+        padding: 16px 0 0;
+        border-top: 1px solid var(--line);
+        width: 100%;
+        display: flex;
+        flex-direction: column;
+        gap: 8px;
+      }
+
+      .ac-promises li {
+        font-size: 14px;
+        line-height: 1.5;
+        color: var(--ink-dim);
+      }
+
+      /* Notice / feedback bar */
+      .ac-notice {
+        margin: 0;
+        padding: 12px 14px;
+        border-left: 2px solid var(--gold);
+        background-color: var(--card);
+        font-size: 14px;
+        line-height: 1.5;
+        color: var(--ink);
+        width: 100%;
+        display: flex;
+        flex-direction: column;
+        gap: 8px;
+      }
+
+      .ac-notice-in-panel {
+        background-color: var(--paper);
+      }
+
+      .ac-notice-row {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 12px;
+        flex-wrap: wrap;
+      }
+
+      /* Signed-in root stack */
+      .ac-signed-in {
+        display: flex;
+        flex-direction: column;
+        gap: 20px;
+      }
+
+      .ac-panel {
+        display: flex;
+        flex-direction: column;
+        gap: 14px;
+      }
+
+      .ac-panel-head {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 12px;
+        flex-wrap: wrap;
+      }
+
+      .ac-label {
+        margin: 0;
+        font-family: var(--font-mono);
+        font-size: 11px;
+        font-weight: 500;
+        letter-spacing: 0.12em;
+        text-transform: uppercase;
+        color: var(--ink-dim);
+      }
+
+      .ac-label-gold {
+        color: var(--olive);
+      }
+
+      .ac-title {
+        margin: 0;
+        font-family: var(--font-sans);
+        font-size: 20px;
+        font-weight: 600;
+        line-height: 1.25;
+        letter-spacing: -0.015em;
+        color: var(--ink);
+      }
+
+      .ac-desc {
+        margin: 0;
+        font-size: 14px;
+        line-height: 1.5;
+        color: var(--ink-dim);
+      }
+
+      .ac-mono-row {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 12px;
+        flex-wrap: wrap;
+      }
+
+      .ac-mono-val {
+        margin: 0;
+        font-family: var(--font-mono);
+        font-size: 13px;
+        line-height: 1.45;
+        color: var(--ink);
+        word-break: break-all;
+        overflow-wrap: anywhere;
+        min-width: 0;
+      }
+
+      /* Balance display */
+      .ac-balance-line {
+        display: flex;
+        align-items: baseline;
+        gap: 12px;
+        flex-wrap: wrap;
+      }
+
+      .ac-balance-num {
+        margin: 0;
+        font-family: var(--font-sans);
+        font-size: 44px;
+        font-weight: 500;
+        line-height: 1.05;
+        letter-spacing: -0.025em;
+        font-variant-numeric: tabular-nums;
+        color: var(--ink);
+      }
+
+      .ac-balance-unit {
+        font-family: var(--font-mono);
+        font-size: 14px;
+        font-weight: 500;
+        letter-spacing: 0.08em;
+        color: var(--ink-dim);
+      }
+
+      .ac-contract-box {
+        padding-top: 14px;
+        border-top: 1px solid var(--line);
+        display: flex;
+        flex-direction: column;
+        gap: 8px;
+      }
+
+      /* Two-column move funds grid */
+      .ac-grid {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 16px;
+        align-items: start;
+      }
+
+      .ac-form {
+        display: flex;
+        flex-direction: column;
+        gap: 12px;
+      }
+
+      .ac-field {
+        display: flex;
+        flex-direction: column;
+        gap: 6px;
+      }
+
+      .ac-input-row {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+      }
+
+      .ac-input {
+        display: block;
+        width: 100%;
+        min-width: 0;
+        height: 44px;
+        padding: 0 14px;
+        border: 1px solid var(--line);
+        border-radius: 10px;
+        background-color: var(--paper);
+        color: var(--ink);
+        font-family: var(--font-mono);
+        font-size: 13px;
+        line-height: 1.4;
+        transition: opacity 160ms ease;
+      }
+
+      .ac-input::placeholder {
+        color: var(--ink-dim);
+      }
+
+      .ac-input:hover {
+        border-color: var(--stone);
+      }
+
+      .ac-input:focus {
+        outline: none;
+        border-color: var(--ink);
+      }
+
+      .ac-input:focus-visible {
+        outline: 2px solid var(--gold);
+        outline-offset: 2px;
+      }
+
+      .ac-input:disabled {
+        color: var(--ink-dim);
+        opacity: 0.72;
+        cursor: not-allowed;
+      }
+
+      .ac-quick-row {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        flex-wrap: wrap;
+      }
+
+      .ac-hash-line {
+        font-family: var(--font-mono);
+        font-size: 12px;
+        line-height: 1.45;
+        color: var(--ink);
+        word-break: break-all;
+        overflow-wrap: anywhere;
+        min-width: 0;
+      }
+
+      /* Spending keys */
+      .ac-key-fields {
+        display: grid;
+        grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr);
+        gap: 12px;
+      }
+
+      .ac-keys-list {
+        list-style: none;
+        margin: 0;
+        padding: 0;
+        border-top: 1px solid var(--line);
+      }
+
+      .ac-key-item {
+        display: flex;
+        flex-direction: column;
+        gap: 10px;
+        padding: 16px 0;
+        border-bottom: 1px solid var(--line);
+      }
+
+      .ac-key-top {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 12px;
+        flex-wrap: wrap;
+      }
+
+      .ac-key-name {
+        margin: 0;
+        font-family: var(--font-sans);
+        font-size: 16px;
+        font-weight: 600;
+        color: var(--ink);
+      }
+
+      .ac-key-meta {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        flex-wrap: wrap;
+      }
+
+      .ac-key-sig-row {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 10px;
+        padding: 10px 12px;
+        border: 1px solid var(--line);
+        border-radius: 10px;
+        background-color: var(--paper);
+      }
+
+      .ac-key-sig {
+        margin: 0;
+        font-family: var(--font-mono);
+        font-size: 12px;
+        color: var(--ink-dim);
+        word-break: break-all;
+        overflow-wrap: anywhere;
+        min-width: 0;
+      }
+
+      .ac-key-actions {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        flex-wrap: wrap;
+      }
+
+      .ac-empty {
+        margin: 0;
+        font-size: 14px;
+        line-height: 1.5;
+        color: var(--ink-dim);
+      }
+
+      @media (max-width: 759px) {
+        .ac-grid,
+        .ac-key-fields {
+          grid-template-columns: 1fr;
+        }
+
+        .ac-balance-num {
+          font-size: 38px;
+        }
+
+        .ac-key-sig-row {
+          flex-direction: column;
+          align-items: flex-start;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <a class="skip-link" href="#main">Skip to content</a>
+
+    <header class="site-header">
+      <div class="container header-inner">
+        <a class="brand" href="index.html" aria-label="Draut home">
+          <span data-logo-mark="22" aria-hidden="true"></span>
+          <span class="brand-wordmark">Draut</span>
+        </a>
+
+        <nav class="site-nav" aria-label="Primary">
+          <a class="nav-link" href="check.html">Check</a>
+          <a class="nav-link" href="approvals.html">Approvals</a>
+          <a class="nav-link" href="threats.html">Threat list</a>
+          <a class="nav-link" href="docs.html">Docs</a>
+          <a class="nav-link" href="account.html" aria-current="page">Account</a>
+        </nav>
+
+        <div class="header-actions">
+          <div class="social-links">
+            <a
+              class="icon-link"
+              href="https://x.com/Draut_xyz"
+              target="_blank"
+              rel="noopener noreferrer"
+              aria-label="Draut on X"
+            >
+              <svg
+                width="18"
+                height="18"
+                viewBox="0 0 24 24"
+                fill="currentColor"
+                aria-hidden="true"
+                focusable="false"
+              >
+                <path
+                  d="M18.244 2.25h3.308l-7.227 8.26 8.502 11.24H16.17l-5.214-6.817L4.99 21.75H1.68l7.73-8.835L1.254 2.25H8.08l4.713 6.231zm-1.161 17.52h1.833L7.084 4.126H5.117z"
+                />
+              </svg>
+            </a>
+            <a
+              class="icon-link"
+              href="https://github.com/Draut-xyz/Draut"
+              target="_blank"
+              rel="noopener noreferrer"
+              aria-label="Draut on GitHub"
+            >
+              <svg
+                width="18"
+                height="18"
+                viewBox="0 0 24 24"
+                fill="currentColor"
+                aria-hidden="true"
+                focusable="false"
+              >
+                <path
+                  d="M12 2C6.477 2 2 6.484 2 12.017c0 4.425 2.865 8.18 6.839 9.504.5.092.682-.217.682-.483 0-.237-.008-.868-.013-1.703-2.782.605-3.369-1.343-3.369-1.343-.454-1.158-1.11-1.466-1.11-1.466-.908-.62.069-.608.069-.608 1.003.07 1.53 1.032 1.53 1.032.892 1.53 2.341 1.088 2.91.832.092-.647.35-1.088.636-1.338-2.22-.253-4.555-1.113-4.555-4.951 0-1.093.39-1.988 1.029-2.688-.103-.253-.446-1.272.098-2.65 0 0 .84-.27 2.75 1.026A9.564 9.564 0 0 1 12 6.844a9.59 9.59 0 0 1 2.504.337c1.909-1.296 2.747-1.027 2.747-1.027.546 1.379.202 2.398.1 2.651.64.7 1.028 1.595 1.028 2.688 0 3.848-2.339 4.695-4.566 4.943.359.309.678.92.678 1.855 0 1.338-.012 2.419-.012 2.747 0 .268.18.58.688.482A10.02 10.02 0 0 0 22 12.017C22 6.484 17.522 2 12 2Z"
+                />
+              </svg>
+            </a>
+          </div>
+
+          <button type="button" class="btn-primary header-wallet-btn" data-connect-wallet>
+            Connect wallet
+          </button>
+        </div>
+
+        <button
+          type="button"
+          class="menu-toggle"
+          data-menu-toggle
+          aria-expanded="false"
+          aria-controls="mobile-menu"
+          aria-label="Toggle navigation menu"
+        >
+          <svg
+            width="18"
+            height="18"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="1.75"
+            stroke-linecap="round"
+            aria-hidden="true"
+            focusable="false"
+          >
+            <line x1="4" y1="7" x2="20" y2="7" />
+            <line x1="4" y1="12" x2="20" y2="12" />
+            <line x1="4" y1="17" x2="20" y2="17" />
+          </svg>
+        </button>
+      </div>
+
+      <div id="mobile-menu" class="mobile-menu" data-mobile-menu>
+        <div class="container mobile-menu-inner">
+          <nav aria-label="Mobile navigation">
+            <a class="mobile-nav-link" href="check.html">Check</a>
+            <a class="mobile-nav-link" href="approvals.html">Approvals</a>
+            <a class="mobile-nav-link" href="threats.html">Threat list</a>
+            <a class="mobile-nav-link" href="docs.html">Docs</a>
+            <a class="mobile-nav-link" href="account.html" aria-current="page">Account</a>
+          </nav>
+
+          <div class="mobile-menu-footer">
+            <div class="social-links">
+              <a
+                class="icon-link"
+                href="https://x.com/Draut_xyz"
+                target="_blank"
+                rel="noopener noreferrer"
+                aria-label="Draut on X"
+              >
+                <svg
+                  width="18"
+                  height="18"
+                  viewBox="0 0 24 24"
+                  fill="currentColor"
+                  aria-hidden="true"
+                  focusable="false"
+                >
+                  <path
+                    d="M18.244 2.25h3.308l-7.227 8.26 8.502 11.24H16.17l-5.214-6.817L4.99 21.75H1.68l7.73-8.835L1.254 2.25H8.08l4.713 6.231zm-1.161 17.52h1.833L7.084 4.126H5.117z"
+                  />
+                </svg>
+              </a>
+              <a
+                class="icon-link"
+                href="https://github.com/Draut-xyz/Draut"
+                target="_blank"
+                rel="noopener noreferrer"
+                aria-label="Draut on GitHub"
+              >
+                <svg
+                  width="18"
+                  height="18"
+                  viewBox="0 0 24 24"
+                  fill="currentColor"
+                  aria-hidden="true"
+                  focusable="false"
+                >
+                  <path
+                    d="M12 2C6.477 2 2 6.484 2 12.017c0 4.425 2.865 8.18 6.839 9.504.5.092.682-.217.682-.483 0-.237-.008-.868-.013-1.703-2.782.605-3.369-1.343-3.369-1.343-.454-1.158-1.11-1.466-1.11-1.466-.908-.62.069-.608.069-.608 1.003.07 1.53 1.032 1.53 1.032.892 1.53 2.341 1.088 2.91.832.092-.647.35-1.088.636-1.338-2.22-.253-4.555-1.113-4.555-4.951 0-1.093.39-1.988 1.029-2.688-.103-.253-.446-1.272.098-2.65 0 0 .84-.27 2.75 1.026A9.564 9.564 0 0 1 12 6.844a9.59 9.59 0 0 1 2.504.337c1.909-1.296 2.747-1.027 2.747-1.027.546 1.379.202 2.398.1 2.651.64.7 1.028 1.595 1.028 2.688 0 3.848-2.339 4.695-4.566 4.943.359.309.678.92.678 1.855 0 1.338-.012 2.419-.012 2.747 0 .268.18.58.688.482A10.02 10.02 0 0 0 22 12.017C22 6.484 17.522 2 12 2Z"
+                  />
+                </svg>
+              </a>
+            </div>
+            <button type="button" class="btn-primary" data-connect-wallet>
+              Connect wallet
+            </button>
+          </div>
+        </div>
+      </div>
+    </header>
+
+    <main id="main" class="site-main" tabindex="-1">
+      <div class="container page">
+        <div class="ac-stack">
+          <header class="page-header ac-page-header">
+            <p class="section-label">Robinhood Chain · 4663</p>
+            <h1 class="page-title">Your account.</h1>
+            <p class="page-lead">
+              Checks are free and need no account. Everything else runs off a prepaid balance you top up yourself and can take back at any time.
+            </p>
+          </header>
+
+          <div id="account-status" role="status" aria-live="polite"></div>
+
+          <section id="signed-out-panel" class="panel ac-signed-out">
+            <button id="account-connect-btn" type="button" class="btn-primary">
+              Connect wallet
+            </button>
+            <ul class="ac-promises">
+              <li>Connecting shows us your public address. Nothing more.</li>
+              <li>We never ask for a seed phrase or a private key.</li>
+              <li>Your balance lives in a contract, not with us. You can withdraw it without asking anyone.</li>
+            </ul>
+          </section>
+
+          <div id="signed-in-root"></div>
+        </div>
+      </div>
+    </main>
+
+    <footer class="site-footer">
+      <div class="container">
+        <div class="footer-top">
+          <div class="footer-brand">
+            <a class="brand" href="index.html" aria-label="Draut home">
+              <span data-logo-mark="22" aria-hidden="true"></span>
+              <span class="brand-wordmark">Draut</span>
+            </a>
+            <p class="footer-desc">
+              Reads a wallet request and explains what it would do before you sign. Never promises safety.
+            </p>
+          </div>
+
+          <div class="footer-col">
+            <h2 class="footer-col-title">Tools</h2>
+            <ul class="footer-list">
+              <li><a class="footer-link" href="check.html">Check</a></li>
+              <li><a class="footer-link" href="approvals.html">Approvals</a></li>
+              <li><a class="footer-link" href="threats.html">Threat list</a></li>
+              <li><a class="footer-link" href="account.html">Account</a></li>
+            </ul>
+          </div>
+
+          <div class="footer-col">
+            <h2 class="footer-col-title">Docs</h2>
+            <ul class="footer-list">
+              <li><a class="footer-link" href="docs.html#start-here">Start here</a></li>
+              <li><a class="footer-link" href="docs.html#every-warning-explained">Every warning explained</a></li>
+              <li><a class="footer-link" href="docs.html#what-we-keep">What we keep</a></li>
+              <li><a class="footer-link" href="docs.html#what-draut-cannot-do">What Draut cannot do</a></li>
+            </ul>
+          </div>
+
+          <div class="footer-social">
+            <a
+              class="icon-link"
+              href="https://x.com/Draut_xyz"
+              target="_blank"
+              rel="noopener noreferrer"
+              aria-label="Draut on X"
+            >
+              <svg
+                width="18"
+                height="18"
+                viewBox="0 0 24 24"
+                fill="currentColor"
+                aria-hidden="true"
+                focusable="false"
+              >
+                <path
+                  d="M18.244 2.25h3.308l-7.227 8.26 8.502 11.24H16.17l-5.214-6.817L4.99 21.75H1.68l7.73-8.835L1.254 2.25H8.08l4.713 6.231zm-1.161 17.52h1.833L7.084 4.126H5.117z"
+                />
+              </svg>
+            </a>
+            <a
+              class="icon-link"
+              href="https://github.com/Draut-xyz/Draut"
+              target="_blank"
+              rel="noopener noreferrer"
+              aria-label="Draut on GitHub"
+            >
+              <svg
+                width="18"
+                height="18"
+                viewBox="0 0 24 24"
+                fill="currentColor"
+                aria-hidden="true"
+                focusable="false"
+              >
+                <path
+                  d="M12 2C6.477 2 2 6.484 2 12.017c0 4.425 2.865 8.18 6.839 9.504.5.092.682-.217.682-.483 0-.237-.008-.868-.013-1.703-2.782.605-3.369-1.343-3.369-1.343-.454-1.158-1.11-1.466-1.11-1.466-.908-.62.069-.608.069-.608 1.003.07 1.53 1.032 1.53 1.032.892 1.53 2.341 1.088 2.91.832.092-.647.35-1.088.636-1.338-2.22-.253-4.555-1.113-4.555-4.951 0-1.093.39-1.988 1.029-2.688-.103-.253-.446-1.272.098-2.65 0 0 .84-.27 2.75 1.026A9.564 9.564 0 0 1 12 6.844a9.59 9.59 0 0 1 2.504.337c1.909-1.296 2.747-1.027 2.747-1.027.546 1.379.202 2.398.1 2.651.64.7 1.028 1.595 1.028 2.688 0 3.848-2.339 4.695-4.566 4.943.359.309.678.92.678 1.855 0 1.338-.012 2.419-.012 2.747 0 .268.18.58.688.482A10.02 10.02 0 0 0 22 12.017C22 6.484 17.522 2 12 2Z"
+                />
+              </svg>
+            </a>
+          </div>
+        </div>
+
+        <div class="footer-bottom">
+          <span>DRAUT IS NOT AFFILIATED WITH ROBINHOOD.</span>
+          <span>CHAIN ID 4663</span>
+        </div>
+      </div>
+    </footer>
+
+    <script type="module">
+      import { qs, qsa, logoMark } from './js/ui.js';
+
+      for (const slot of qsa('[data-logo-mark]')) {
+        const size = Number(slot.getAttribute('data-logo-mark')) || 22;
+        slot.replaceChildren(logoMark(size));
+      }
+
+      const toggle = qs('[data-menu-toggle]');
+      const drawer = qs('[data-mobile-menu]');
+
+      function setMenuOpen(open) {
+        if (!toggle || !drawer) return;
+        toggle.setAttribute('aria-expanded', String(open));
+        drawer.classList.toggle('is-open', open);
+      }
+
+      if (toggle && drawer) {
+        toggle.addEventListener('click', () => {
+          const isOpen = toggle.getAttribute('aria-expanded') === 'true';
+          setMenuOpen(!isOpen);
+        });
+        document.addEventListener('keydown', (event) => {
+          if (event.key === 'Escape' && toggle.getAttribute('aria-expanded') === 'true') {
+            setMenuOpen(false);
+            toggle.focus();
+          }
+        });
+        window.addEventListener('resize', () => {
+          if (window.innerWidth >= 760) setMenuOpen(false);
+        });
+      }
+    </script>
+    <script type="module" src="./js/pay.js"></script>
+  </body>
+</html>
