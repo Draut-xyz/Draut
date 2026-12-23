@@ -778,8 +778,8 @@
     </footer>
 
     <script type="module">
-      import { qs, qsa, el, copyButton, logoMark, short } from './js/ui.js';
-      import { wallet, openConnectPanel } from './js/wallet.js';
+      import { qs, qsa, el, copyButton, logoMark } from './js/ui.js';
+      import './js/wallet.js';
       import { FINDINGS } from './js/verdict.js';
 
       // Render inline SVG logo marks.
@@ -822,26 +822,7 @@
         });
       }
 
-      // Header wallet buttons.
-      const walletButtons = qsa('[data-connect-wallet]');
-      function updateWalletButtons(account) {
-        const label = account ? short(account) : 'Connect wallet';
-        for (const btn of walletButtons) {
-          btn.textContent = label;
-          if (account) {
-            btn.setAttribute('title', account);
-            btn.setAttribute('aria-label', `Connected wallet ${short(account)}`);
-          } else {
-            btn.removeAttribute('title');
-            btn.removeAttribute('aria-label');
-          }
-        }
-      }
-      wallet.subscribe((state) => updateWalletButtons(state.address));
-      updateWalletButtons(wallet.address);
-      for (const btn of walletButtons) {
-        btn.addEventListener('click', () => openConnectPanel());
-      }
+      // Header wallet buttons (default label, picker, connected menu, disconnect) are owned by js/wallet.js.
 
       // Collapse TOC below 860px and keep open on desktop.
       const toc = /** @type {HTMLDetailsElement | null} */ (qs('#docs-toc'));

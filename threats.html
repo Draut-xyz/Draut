@@ -1106,8 +1106,8 @@
     </footer>
 
     <script type="module">
-      import { qs, qsa, logoMark, short } from './js/ui.js';
-      import { wallet, openConnectPanel } from './js/wallet.js';
+      import { qs, qsa, logoMark } from './js/ui.js';
+      import './js/wallet.js';
 
       for (const slot of qsa('[data-logo-mark]')) {
         const size = Number(slot.getAttribute('data-logo-mark')) || 22;
@@ -1139,30 +1139,7 @@
         });
       }
 
-      const walletButtons = qsa('[data-connect-wallet]');
-
-      function updateWalletButtons(account) {
-        const label = account ? short(account) : 'Connect wallet';
-        for (const btn of walletButtons) {
-          btn.textContent = label;
-          if (account) {
-            btn.setAttribute('title', account);
-            btn.setAttribute('aria-label', `Connected wallet ${short(account)}`);
-          } else {
-            btn.removeAttribute('title');
-            btn.removeAttribute('aria-label');
-          }
-        }
-      }
-
-      wallet.subscribe((state) => updateWalletButtons(state.address));
-      updateWalletButtons(wallet.address);
-
-      for (const btn of walletButtons) {
-        btn.addEventListener('click', () => {
-          openConnectPanel();
-        });
-      }
+      // Header wallet buttons (default label, picker, connected menu, disconnect) are owned by js/wallet.js.
     </script>
     <script type="module" src="./js/threats-page.js"></script>
   </body>

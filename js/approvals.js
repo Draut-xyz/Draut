@@ -13,6 +13,7 @@ import { qs, qsa, el, copyButton, logoMark } from './ui.js';
 import {
   wallet,
   openConnectPanel,
+  getProvider,
   requireChain,
   confirmSend,
   rpc,
@@ -276,10 +277,7 @@ function initPage() {
     });
   }
 
-  // Header & inline wallet buttons (connected pill UI is managed by js/wallet.js).
-  for (const btn of qsa('[data-connect-wallet]')) {
-    btn.addEventListener('click', () => openConnectPanel());
-  }
+  // Header [data-connect-wallet] buttons (picker, connected menu, disconnect) are owned by js/wallet.js.
 
   const root = /** @type {HTMLElement} */ (qs('#approvals-root'));
 
@@ -537,7 +535,7 @@ function initPage() {
   }
 
   async function handleRevoke(row) {
-    if (!wallet.provider || !wallet.address || revokingKey !== null || row.status === 'revoked') {
+    if (!getProvider() || !wallet.address || revokingKey !== null || row.status === 'revoked') {
       return;
     }
 
@@ -576,7 +574,9 @@ function initPage() {
 
       let txHash;
       try {
-        txHash = await wallet.provider.request({
+        const provider = getProvider();
+        if (!provider) throw Object.assign(new Error('disconnected'), { code: 4900 });
+        txHash = await provider.request({
           method: 'eth_sendTransaction',
           params: [
             {

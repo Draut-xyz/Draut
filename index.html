@@ -694,7 +694,9 @@
     </footer>
 
     <script type="module">
-      import { qs, qsa, logoMark, short, toast } from './js/ui.js';
+      import { qs, qsa, logoMark } from './js/ui.js';
+      // Header wallet button (picker, connected menu, disconnect) is owned by js/wallet.js.
+      import './js/wallet.js';
 
       // Render inline SVG logo marks.
       for (const slot of qsa('[data-logo-mark]')) {
@@ -756,66 +758,6 @@
         link.addEventListener('click', () => setMenuOpen(false));
       }
 
-      // Minimal wallet connect feedback for the shell (EIP-1193 only, never sends funds).
-      const ROBINHOOD_CHAIN_HEX = '0x1237';
-      const walletButtons = qsa('[data-connect-wallet]');
-
-      function updateWalletButtons(account) {
-        const label = account ? short(account) : 'Connect wallet';
-        for (const btn of walletButtons) {
-          btn.textContent = label;
-          if (account) {
-            btn.setAttribute('title', account);
-            btn.setAttribute('aria-label', `Connected wallet ${short(account)}`);
-          } else {
-            btn.removeAttribute('title');
-            btn.removeAttribute('aria-label');
-          }
-        }
-      }
-
-      async function handleConnectWallet() {
-        const provider = window.ethereum;
-        if (!provider || typeof provider.request !== 'function') {
-          toast('No wallet detected in this browser. Install a compatible wallet to connect.');
-          return;
-        }
-
-        try {
-          const accounts = await provider.request({ method: 'eth_requestAccounts' });
-          const account = Array.isArray(accounts) && accounts.length > 0 ? String(accounts[0]) : '';
-          if (!account) {
-            toast('No account returned by your wallet.');
-            return;
-          }
-
-          updateWalletButtons(account);
-
-          const chainId = await provider.request({ method: 'eth_chainId' });
-          if (String(chainId).toLowerCase() !== ROBINHOOD_CHAIN_HEX) {
-            toast(`Connected ${short(account)}. Switch your wallet to Robinhood Chain (4663) when ready.`);
-          } else {
-            toast(`Connected ${short(account)} on Robinhood Chain.`);
-          }
-        } catch (err) {
-          const msg =
-            err && typeof err === 'object' && 'message' in err && err.message
-              ? String(err.message)
-              : 'Wallet connection was cancelled or failed.';
-          toast(msg);
-        }
-      }
-
-      for (const btn of walletButtons) {
-        btn.addEventListener('click', handleConnectWallet);
-      }
-
-      if (window.ethereum && typeof window.ethereum.on === 'function') {
-        window.ethereum.on('accountsChanged', (accounts) => {
-          const next = Array.isArray(accounts) && accounts.length > 0 ? String(accounts[0]) : '';
-          updateWalletButtons(next);
-        });
-      }
     </script>
     <script type="module" src="./js/landing.js"></script>
     <script type="module" src="./js/scroll.js"></script>

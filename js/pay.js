@@ -11,11 +11,12 @@
  * - Every failure path shows a plain human sentence; raw RPC errors never reach the person.
  */
 
-import { qs, qsa, el, copyButton, short } from './ui.js';
+import { qs, el, copyButton } from './ui.js';
 import {
   CHAIN_ID,
   wallet,
   openConnectPanel,
+  getProvider,
   requireChain,
   confirmSend,
   rpc,
@@ -285,21 +286,6 @@ async function pollTransactionReceipt(txHash) {
 /* ============================================================
  * UI helpers
  * ============================================================ */
-
-function updateHeaderWalletButtons() {
-  const buttons = qsa('[data-connect-wallet]');
-  const label = wallet.address ? short(wallet.address) : 'Connect wallet';
-  for (const btn of buttons) {
-    btn.textContent = label;
-    if (wallet.address) {
-      btn.setAttribute('title', wallet.address);
-      btn.setAttribute('aria-label', `Connected wallet ${short(wallet.address)}`);
-    } else {
-      btn.removeAttribute('title');
-      btn.removeAttribute('aria-label');
-    }
-  }
-}
 
 function setGlobalStatus(message) {
   const slot = qs('#account-status');
@@ -647,7 +633,12 @@ function renderAccountView() {
         return;
       }
 
-      const txHash = await wallet.provider.request({
+      const provider = getProvider();
+      if (!provider || !wallet.address) {
+        renderPanelNotice(addStatus, 'Your wallet was disconnected. Nothing was sent.');
+        return;
+      }
+      const txHash = await provider.request({
         method: 'eth_sendTransaction',
         params: [
           {
@@ -779,7 +770,12 @@ function renderAccountView() {
         return;
       }
 
-      const txHash = await wallet.provider.request({
+      const provider = getProvider();
+      if (!provider || !wallet.address) {
+        renderPanelNotice(withdrawStatus, 'Your wallet was disconnected. Nothing was sent.');
+        return;
+      }
+      const txHash = await provider.request({
         method: 'eth_sendTransaction',
         params: [
           {
@@ -975,7 +971,7 @@ async function connectAndSignIn() {
 
   try {
     let address = wallet.address;
-    if (!address || !wallet.provider) {
+    if (!address || !getProvider()) {
       address = await openConnectPanel();
     }
     if (!address || !ADDRESS_RE.test(address)) {
@@ -1012,19 +1008,10 @@ function initAccountPage() {
     connectBtn.addEventListener('click', connectAndSignIn);
   }
 
-  for (const btn of qsa('[data-connect-wallet]')) {
-    btn.addEventListener('click', () => {
-      if (!isSignedIn()) {
-        connectAndSignIn();
-      } else {
-        openConnectPanel();
-      }
-    });
-  }
+  // Header [data-connect-wallet] buttons are owned by js/wallet.js: they open the
+  // wallet picker or the connected menu and never ask for a signature.
 
   wallet.subscribe((state) => {
-    updateHeaderWalletButtons();
-
     if (!state.address) {
       if (sessionAddress || sessionSignature) {
         sessionAddress = null;
@@ -1056,7 +1043,6 @@ function initAccountPage() {
     }
   });
 
-  updateHeaderWalletButtons();
   renderAccountView();
 }
 

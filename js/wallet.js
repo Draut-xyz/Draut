@@ -10,7 +10,7 @@
  * - Never surfaces raw RPC error strings to the person.
  */
 
-import { el, copyButton } from './ui.js';
+import { el, copyButton, toast } from './ui.js';
 
 const WALLETCONNECT_PROJECT_ID = "10e1534b4ca2da97d9ae740d9613e2c4";
 
@@ -31,11 +31,31 @@ const DISCONNECT_NOTICE =
 const PENDING_REQUEST_ERROR =
   'A request is already open in your wallet. Open your wallet window to finish it.';
 
+/** Set after a manual disconnect; cleared only when the person picks a wallet again. */
+const MANUAL_DISCONNECT_KEY = 'draut.wallet.disconnected';
+/**
+ * Wallet-session keys this app writes (exact keys, and prefixes written by the
+ * optional WalletConnect / AppKit flow). Reports, history and spending keys are
+ * never touched.
+ */
+const WALLET_SESSION_KEYS = Object.freeze([WALLET_STORAGE_KEY]);
+const WALLET_SESSION_PREFIXES = Object.freeze(['@appkit/', '@w3m/', 'wc@2:', 'W3M_']);
+
+/*
+ * The five wallets always listed in the picker. Any other EIP-6963 wallet the
+ * person has installed is listed after these.
+ * rdns sources: Rabby "io.rabby" (rabby.io/docs/integrating-rabby-wallet),
+ * Trust "com.trustwallet.app" (developer.trustwallet.com browser-extension/evm).
+ * MetaMask "io.metamask", Coinbase "com.coinbase.wallet" and OKX "com.okex.wallet"
+ * are the values used by wagmi / ethers / RainbowKit; their own docs do not print
+ * them, so a name alias match is kept as a fallback.
+ * Install links point only at each wallet's own domain.
+ */
 const WALLET_CATALOGUE = Object.freeze([
   Object.freeze({
     id: 'metamask',
     name: 'MetaMask',
-    url: 'https://metamask.io',
+    url: 'https://metamask.io/download/',
     rdns: ['io.metamask', 'io.metamask.flask', 'io.metamask.mmi'],
     aliases: ['metamask'],
   }),
@@ -49,21 +69,14 @@ const WALLET_CATALOGUE = Object.freeze([
   Object.freeze({
     id: 'coinbase',
     name: 'Coinbase Wallet',
-    url: 'https://www.coinbase.com/wallet',
+    url: 'https://wallet.coinbase.com',
     rdns: ['com.coinbase.wallet'],
     aliases: ['coinbase'],
   }),
   Object.freeze({
-    id: 'phantom',
-    name: 'Phantom',
-    url: 'https://phantom.app',
-    rdns: ['app.phantom'],
-    aliases: ['phantom'],
-  }),
-  Object.freeze({
     id: 'okx',
     name: 'OKX Wallet',
-    url: 'https://www.okx.com/web3',
+    url: 'https://web3.okx.com/download',
     rdns: ['com.okex.wallet'],
     aliases: ['okx', 'okex'],
   }),
@@ -72,14 +85,7 @@ const WALLET_CATALOGUE = Object.freeze([
     name: 'Trust Wallet',
     url: 'https://trustwallet.com',
     rdns: ['com.trustwallet.app'],
-    aliases: ['trust wallet', 'trust'],
-  }),
-  Object.freeze({
-    id: 'brave',
-    name: 'Brave Wallet',
-    url: 'https://brave.com/wallet',
-    rdns: ['com.brave.wallet'],
-    aliases: ['brave'],
+    aliases: ['trust wallet'],
   }),
 ]);
 
@@ -278,12 +284,43 @@ function readRememberedWallet() {
   }
 }
 
+/** Remove only this app's wallet-session keys from localStorage and sessionStorage. */
 function forgetWallet() {
+  if (typeof window === 'undefined') return;
+  for (const storeName of ['localStorage', 'sessionStorage']) {
+    try {
+      const store = window[storeName];
+      if (!store) continue;
+      for (const key of WALLET_SESSION_KEYS) store.removeItem(key);
+      const doomed = [];
+      for (let i = 0; i < store.length; i++) {
+        const key = store.key(i);
+        if (key && WALLET_SESSION_PREFIXES.some((p) => key.startsWith(p))) doomed.push(key);
+      }
+      for (const key of doomed) store.removeItem(key);
+    } catch {
+      // Ignore storage errors.
+    }
+  }
+}
+
+function setManuallyDisconnected(on) {
   try {
     if (typeof window === 'undefined' || !window.localStorage) return;
-    window.localStorage.removeItem(WALLET_STORAGE_KEY);
+    if (on) window.localStorage.setItem(MANUAL_DISCONNECT_KEY, '1');
+    else window.localStorage.removeItem(MANUAL_DISCONNECT_KEY);
   } catch {
     // Ignore storage errors.
+  }
+}
+
+function isManuallyDisconnected() {
+  try {
+    return typeof window !== 'undefined' && window.localStorage
+      ? window.localStorage.getItem(MANUAL_DISCONNECT_KEY) === '1'
+      : false;
+  } catch {
+    return false;
   }
 }
 
@@ -432,6 +469,8 @@ export function decodeTypedDataForReview(typedData) {
 
 const subscribers = new Set();
 let attachedProvider = null;
+/** Bumped on every connect / disconnect so late wallet answers are ignored. */
+let connectionGeneration = 0;
 
 function notifySubscribers() {
   const snapshot = {
@@ -448,24 +487,49 @@ function notifySubscribers() {
       // Never let a subscriber exception break wallet state updates.
     }
   }
-  if (typeof queueMicrotask === 'function') {
-    queueMicrotask(syncHeaderWalletButtons);
-  } else {
-    syncHeaderWalletButtons();
-  }
+  syncHeaderWalletButtons();
+}
+
+/**
+ * Clear all in-memory wallet state and listeners, and update every view at once.
+ * @param {{ forget?: boolean }} [opts]
+ */
+function resetWalletState({ forget = true } = {}) {
+  connectionGeneration += 1;
+  detachProviderListeners();
+  if (forget) forgetWallet();
+  closeConnectedMenu(false);
+  wallet.provider = null;
+  wallet.address = null;
+  wallet.chainId = null;
+  wallet.name = null;
+  wallet.icon = '';
+  wallet.rdns = '';
+  wallet.kind = '';
+  notifySubscribers();
+}
+
+/** Make a provider the selected one. Old listeners are always removed first. */
+function setConnectedWallet({ provider, address, chainId, name, icon, rdns = '', kind = 'injected' }) {
+  connectionGeneration += 1;
+  attachProviderListeners(provider);
+  wallet.provider = provider;
+  wallet.address = address;
+  wallet.chainId = chainId;
+  wallet.name = name || 'Wallet';
+  wallet.icon = safeIcon(icon);
+  wallet.rdns = rdns || '';
+  wallet.kind = kind;
+  notifySubscribers();
 }
 
 function handleAccountsChanged(accounts) {
   const next = Array.isArray(accounts) && accounts.length > 0 ? String(accounts[0]) : null;
-  wallet.address = next;
   if (!next) {
-    detachProviderListeners();
-    forgetWallet();
-    wallet.provider = null;
-    wallet.chainId = null;
-    wallet.name = null;
-    wallet.icon = '';
+    resetWalletState({ forget: true });
+    return;
   }
+  wallet.address = next;
   notifySubscribers();
 }
 
@@ -475,24 +539,27 @@ function handleChainChanged(chainIdHex) {
 }
 
 function handleDisconnect() {
-  detachProviderListeners();
-  forgetWallet();
-  wallet.provider = null;
-  wallet.address = null;
-  wallet.chainId = null;
-  wallet.name = null;
-  wallet.icon = '';
-  notifySubscribers();
+  resetWalletState({ forget: true });
 }
 
 function detachProviderListeners() {
   if (!attachedProvider) return;
-  if (typeof attachedProvider.removeListener === 'function') {
-    attachedProvider.removeListener('accountsChanged', handleAccountsChanged);
-    attachedProvider.removeListener('chainChanged', handleChainChanged);
-    attachedProvider.removeListener('disconnect', handleDisconnect);
-  }
+  const p = attachedProvider;
   attachedProvider = null;
+  const off =
+    typeof p.removeListener === 'function'
+      ? p.removeListener.bind(p)
+      : typeof p.off === 'function'
+        ? p.off.bind(p)
+        : null;
+  if (!off) return;
+  try {
+    off('accountsChanged', handleAccountsChanged);
+    off('chainChanged', handleChainChanged);
+    off('disconnect', handleDisconnect);
+  } catch {
+    // Ignore providers with broken listener APIs.
+  }
 }
 
 function attachProviderListeners(provider) {
@@ -517,6 +584,10 @@ export const wallet = {
   name: null,
   /** @type {string} */
   icon: '',
+  /** @type {string} */
+  rdns: '',
+  /** @type {'' | 'injected' | 'walletconnect'} */
+  kind: '',
 
   /**
    * Subscribe to wallet state changes. Returns an unsubscribe function.
@@ -533,33 +604,49 @@ export const wallet = {
 };
 
 /**
- * Forget the wallet in Draut and attempt wallet_revokePermissions when supported.
- * Never claims the wallet itself was disconnected if revoking fails or is unsupported.
- * @returns {Promise<void>}
+ * The one shared getter for the provider the person picked.
+ * Every account read, payment and contract call goes through this; nothing in
+ * Draut reads window.ethereum directly except provider discovery below.
+ * @returns {any | null}
  */
-export async function disconnect() {
+export function getProvider() {
+  return wallet.provider && typeof wallet.provider.request === 'function' ? wallet.provider : null;
+}
+
+/**
+ * Disconnect: reset Draut immediately (no reload, no waiting on the wallet),
+ * remember that this was manual, then ask the wallet to revoke permissions in
+ * the background. Never claims the wallet itself forgot the site.
+ * @returns {Promise<void>} resolves once the background revoke attempt settles
+ */
+export function disconnect() {
   const prevProvider = wallet.provider;
+  const prevKind = wallet.kind;
 
-  detachProviderListeners();
-  forgetWallet();
+  setManuallyDisconnected(true);
+  resetWalletState({ forget: true });
 
-  wallet.provider = null;
-  wallet.address = null;
-  wallet.chainId = null;
-  wallet.name = null;
-  wallet.icon = '';
-  notifySubscribers();
+  if (!prevProvider || typeof prevProvider.request !== 'function') {
+    return Promise.resolve();
+  }
 
-  if (prevProvider && typeof prevProvider.request === 'function') {
+  return (async () => {
     try {
       await prevProvider.request({
         method: 'wallet_revokePermissions',
         params: [{ eth_accounts: {} }],
       });
     } catch {
-      // Wallet may not support wallet_revokePermissions.
+      // Wallet may not support wallet_revokePermissions; Draut is already reset.
     }
-  }
+    if (prevKind === 'walletconnect' && typeof prevProvider.disconnect === 'function') {
+      try {
+        await prevProvider.disconnect();
+      } catch {
+        // Ignore WalletConnect session teardown errors.
+      }
+    }
+  })();
 }
 
 /* ============================================================
@@ -569,6 +656,12 @@ export async function disconnect() {
 const announcedProviders = new Map();
 let discoveryListenerBound = false;
 
+/** Only accept image data URIs announced by the wallet (EIP-6963 requires a data URI). */
+function safeIcon(icon) {
+  const s = typeof icon === 'string' ? icon.trim() : '';
+  return /^data:image\/(png|jpeg|jpg|gif|webp|svg\+xml)[;,]/i.test(s) ? s : '';
+}
+
 function ensureDiscoveryListener() {
   if (discoveryListenerBound || typeof window === 'undefined') return;
   discoveryListenerBound = true;
@@ -576,80 +669,63 @@ function ensureDiscoveryListener() {
   window.addEventListener('eip6963:announceProvider', (event) => {
     const detail = event && 'detail' in event ? event.detail : null;
     if (!detail || !detail.provider || !detail.info) return;
-    const key = String(detail.info.uuid || detail.info.rdns || detail.info.name || announcedProviders.size);
-    announcedProviders.set(key, {
+    if (typeof detail.provider.request !== 'function') return;
+    const rdns = typeof detail.info.rdns === 'string' ? detail.info.rdns : '';
+    // Key by rdns so a re-announcement replaces rather than duplicates.
+    const key = String(rdns || detail.info.uuid || detail.info.name || announcedProviders.size);
+    const entry = {
       id: key,
       name: String(detail.info.name || 'Browser wallet'),
-      icon: typeof detail.info.icon === 'string' ? detail.info.icon : '',
-      rdns: typeof detail.info.rdns === 'string' ? detail.info.rdns : '',
+      icon: safeIcon(detail.info.icon),
+      rdns,
       provider: detail.provider,
-    });
+    };
+    announcedProviders.set(key, entry);
+    maybeRestoreFrom(entry);
   });
 }
 
-function discoverProviders() {
-  if (typeof window === 'undefined') return [];
+function requestProviders() {
+  if (typeof window === 'undefined') return;
   ensureDiscoveryListener();
   try {
     window.dispatchEvent(new Event('eip6963:requestProvider'));
   } catch {
     // Ignore environments without Event constructor support.
   }
+}
+
+function discoverProviders() {
+  if (typeof window === 'undefined') return [];
+  requestProviders();
 
   if (announcedProviders.size > 0) {
     return Array.from(announcedProviders.values());
   }
 
-  if (window.ethereum && typeof window.ethereum.request === 'function') {
-    const eth = window.ethereum;
-    const isPhantom = Boolean(eth.isPhantom);
+  // Fallback only when no wallet announced itself via EIP-6963.
+  const eth = /** @type {any} */ (window).ethereum;
+  if (eth && typeof eth.request === 'function') {
     const isRabby = Boolean(eth.isRabby);
     const isCoinbase = Boolean(eth.isCoinbaseWallet);
     const isOkx = Boolean(eth.isOkxWallet || eth.isOKExWallet);
     const isTrust = Boolean(eth.isTrust || eth.isTrustWallet);
-    const isBrave = Boolean(eth.isBraveWallet);
-    const isMetaMask = Boolean(eth.isMetaMask && !isRabby && !isBrave && !isPhantom);
+    const isMetaMask =
+      Boolean(eth.isMetaMask) && !isRabby && !isOkx && !isTrust && !eth.isBraveWallet && !eth.isPhantom;
 
     const name = isRabby
       ? 'Rabby'
       : isCoinbase
         ? 'Coinbase Wallet'
-        : isPhantom
-          ? 'Phantom'
-          : isOkx
-            ? 'OKX Wallet'
-            : isTrust
-              ? 'Trust Wallet'
-              : isBrave
-                ? 'Brave Wallet'
-                : isMetaMask
-                  ? 'MetaMask'
-                  : 'Browser wallet';
-    const rdns = isRabby
-      ? 'io.rabby'
-      : isCoinbase
-        ? 'com.coinbase.wallet'
-        : isPhantom
-          ? 'app.phantom'
-          : isOkx
-            ? 'com.okex.wallet'
-            : isTrust
-              ? 'com.trustwallet.app'
-              : isBrave
-                ? 'com.brave.wallet'
-                : isMetaMask
-                  ? 'io.metamask'
-                  : '';
+        : isOkx
+          ? 'OKX Wallet'
+          : isTrust
+            ? 'Trust Wallet'
+            : isMetaMask
+              ? 'MetaMask'
+              : 'Browser wallet';
 
-    return [
-      {
-        id: 'window-ethereum',
-        name,
-        icon: '',
-        rdns,
-        provider: eth,
-      },
-    ];
+    return [{ id: 'window-ethereum', name, icon: '', rdns: '', provider: eth }];
   }
 
   return [];
@@ -658,10 +734,10 @@ function discoverProviders() {
 function matchesCatalogueEntry(providerEntry, catEntry) {
   const pRdns = String(providerEntry.rdns || '').toLowerCase();
   const pName = String(providerEntry.name || '').toLowerCase();
-  if (pRdns && catEntry.rdns.some((r) => pRdns === r || pRdns.startsWith(`${r}.`))) {
+  if (pRdns && catEntry.rdns.some((r) => pRdns === r)) {
     return true;
   }
-  if (pName && catEntry.aliases.some((alias) => pName.includes(alias))) {
+  if (!pRdns && pName && catEntry.aliases.some((alias) => pName.includes(alias))) {
     return true;
   }
   return false;
@@ -679,8 +755,8 @@ function buildWalletList(providers) {
       detected.push({
         id: match.id,
         name: match.name || cat.name,
-        icon: match.icon || '',
-        rdns: match.rdns || cat.rdns[0] || '',
+        icon: safeIcon(match.icon),
+        rdns: match.rdns || '',
         provider: match.provider,
         detected: true,
         url: cat.url,
@@ -690,7 +766,7 @@ function buildWalletList(providers) {
         id: cat.id,
         name: cat.name,
         icon: '',
-        rdns: cat.rdns[0] || '',
+        rdns: '',
         provider: null,
         detected: false,
         url: cat.url,
@@ -703,7 +779,7 @@ function buildWalletList(providers) {
       detected.push({
         id: extra.id,
         name: extra.name,
-        icon: extra.icon || '',
+        icon: safeIcon(extra.icon),
         rdns: extra.rdns || '',
         provider: extra.provider,
         detected: true,
@@ -715,55 +791,91 @@ function buildWalletList(providers) {
   return { detected, install };
 }
 
-async function silentReconnect() {
+/* ------------------------------------------------------------
+ * Silent session restore: eth_accounts only, last-picked wallet only,
+ * never after a manual disconnect.
+ * ------------------------------------------------------------ */
+
+let restoreInFlight = false;
+let restoreDone = false;
+
+function rememberedMatches(entry) {
   const remembered = readRememberedWallet();
-  if (!remembered || wallet.address) return;
-
-  const providers = discoverProviders();
-  if (providers.length === 0) return;
-
+  if (!remembered) return false;
   const rRdns = String(remembered.rdns || '').toLowerCase();
-  const rName = String(remembered.name || '').toLowerCase();
-  const rId = String(remembered.id || '');
+  if (rRdns) return String(entry.rdns || '').toLowerCase() === rRdns;
+  // Only the window.ethereum fallback is remembered without an rdns.
+  return remembered.id === 'window-ethereum' && entry.id === 'window-ethereum';
+}
 
-  const match =
-    providers.find((p) => rRdns && String(p.rdns || '').toLowerCase() === rRdns) ||
-    providers.find((p) => rId && p.id === rId) ||
-    providers.find((p) => rName && String(p.name || '').toLowerCase() === rName);
+async function maybeRestoreFrom(entry) {
+  if (restoreDone || restoreInFlight || wallet.address) return;
+  if (isManuallyDisconnected()) return;
+  if (!entry || !entry.provider || !rememberedMatches(entry)) return;
 
-  if (!match || !match.provider || typeof match.provider.request !== 'function') return;
-
+  restoreInFlight = true;
+  const gen = connectionGeneration;
   try {
-    const accounts = await match.provider.request({ method: 'eth_accounts' });
+    const accounts = await entry.provider.request({ method: 'eth_accounts' });
     const address = Array.isArray(accounts) && accounts.length > 0 ? String(accounts[0]) : null;
-    if (!address || wallet.address) return;
+    if (!address || wallet.address || gen !== connectionGeneration || isManuallyDisconnected()) return;
 
     let chainId = null;
     try {
-      const rawChain = await match.provider.request({ method: 'eth_chainId' });
-      chainId = parseChainId(rawChain);
+      chainId = parseChainId(await entry.provider.request({ method: 'eth_chainId' }));
     } catch {
       chainId = null;
     }
+    if (wallet.address || gen !== connectionGeneration) return;
 
-    attachProviderListeners(match.provider);
-    wallet.provider = match.provider;
-    wallet.address = address;
-    wallet.chainId = chainId;
-    wallet.name = match.name;
-    wallet.icon = match.icon || '';
-    notifySubscribers();
+    restoreDone = true;
+    setConnectedWallet({
+      provider: entry.provider,
+      address,
+      chainId,
+      name: entry.name,
+      icon: entry.icon,
+      rdns: entry.rdns,
+    });
   } catch {
     // Silent failure only: never prompt or throw on page load.
+  } finally {
+    restoreInFlight = false;
   }
 }
 
+function silentReconnect() {
+  if (wallet.address || isManuallyDisconnected() || !readRememberedWallet()) return;
+  for (const entry of discoverProviders()) {
+    maybeRestoreFrom(entry);
+  }
+}
+
+/* ------------------------------------------------------------
+ * Header buttons: wallet.js is the only owner of [data-connect-wallet].
+ * ------------------------------------------------------------ */
+
+let headerBindingDone = false;
+
+function bindHeaderWalletButtons() {
+  if (headerBindingDone || typeof document === 'undefined') return;
+  headerBindingDone = true;
+  document.addEventListener('click', (event) => {
+    const target = event.target instanceof Element ? event.target : null;
+    const btn = target ? target.closest('[data-connect-wallet]') : null;
+    if (!(btn instanceof HTMLElement)) return;
+    event.preventDefault();
+    openConnectPanel(btn);
+  });
+  syncHeaderWalletButtons();
+}
+
 if (typeof window !== 'undefined') {
-  ensureDiscoveryListener();
-  try {
-    window.dispatchEvent(new Event('eip6963:requestProvider'));
-  } catch {
-    // Ignore non-browser environments.
+  requestProviders();
+  if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', bindHeaderWalletButtons, { once: true });
+  } else {
+    bindHeaderWalletButtons();
   }
   setTimeout(silentReconnect, 120);
 }
@@ -1106,9 +1218,53 @@ function ensureWalletStyles() {
     .dw-actions .btn-secondary {
       min-width: 112px;
     }
+    .dw-wallet-fallback {
+      border-radius: 50%;
+    }
+    .dw-menu-head {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      min-width: 0;
+    }
+    .dw-menu-head-text {
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+      min-width: 0;
+    }
+    .dw-menu-name {
+      margin: 0;
+      font-family: var(--font-sans);
+      font-size: 14px;
+      font-weight: 600;
+      color: var(--ink);
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+    .dw-menu-items {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+    button.dw-menu-link {
+      width: 100%;
+      text-align: left;
+      cursor: pointer;
+    }
+    .dw-menu-link:focus-visible,
+    .dw-menu-disconnect:focus-visible {
+      outline: 2px solid var(--gold);
+      outline-offset: 2px;
+    }
     @media (max-width: 440px) {
+      .dw-backdrop {
+        padding: 12px;
+      }
       .dw-panel {
         padding: 20px;
+        max-height: calc(100vh - 24px);
       }
       .dw-actions {
         flex-direction: column-reverse;
@@ -1386,14 +1542,14 @@ async function connectViaQr(setError) {
       chainId = null;
     }
 
-    attachProviderListeners(provider);
-    wallet.provider = provider;
-    wallet.address = address;
-    wallet.chainId = chainId;
-    wallet.name = 'Phone wallet';
-    wallet.icon = '';
-    forgetWallet();
-    notifySubscribers();
+    // A phone session cannot be restored with eth_accounts on load, so it is not remembered.
+    try {
+      window.localStorage.removeItem(WALLET_STORAGE_KEY);
+    } catch {
+      // Ignore storage errors.
+    }
+    setManuallyDisconnected(false);
+    setConnectedWallet({ provider, address, chainId, name: 'Phone wallet', icon: '', kind: 'walletconnect' });
     return address;
   } catch (err) {
     if (modal && typeof modal.close === 'function') {
@@ -1428,31 +1584,21 @@ function closeConnectedMenu(restoreFocus = false) {
   close(restoreFocus);
 }
 
-function makePillIcon() {
-  if (wallet.icon) {
-    const img = el('img', {
-      class: 'dw-pill-icon',
-      src: wallet.icon,
-      alt: '',
-      width: '18',
-      height: '18',
-    });
-    img.addEventListener('error', () => {
-      img.replaceWith(
-        el('span', {
-          class: 'dw-pill-fallback',
-          'aria-hidden': 'true',
-          text: (wallet.name || 'W').slice(0, 1).toUpperCase(),
-        })
-      );
-    });
-    return img;
-  }
-  return el('span', {
-    class: 'dw-pill-fallback',
+function makeWalletIcon(src, name, imgClass, fallbackClass, size) {
+  const letter = el('span', {
+    class: fallbackClass,
     'aria-hidden': 'true',
-    text: (wallet.name || 'W').slice(0, 1).toUpperCase(),
+    text: (name || 'W').slice(0, 1).toUpperCase(),
   });
+  const icon = safeIcon(src);
+  if (!icon) return letter;
+  const img = el('img', { class: imgClass, src: icon, alt: '', width: size, height: size });
+  img.addEventListener('error', () => img.replaceWith(letter));
+  return img;
+}
+
+function makePillIcon() {
+  return makeWalletIcon(wallet.icon, wallet.name, 'dw-pill-icon', 'dw-pill-fallback', '18');
 }
 
 function syncHeaderWalletButtons() {
@@ -1460,23 +1606,27 @@ function syncHeaderWalletButtons() {
   const buttons = document.querySelectorAll('[data-connect-wallet]');
   for (const node of buttons) {
     if (!(node instanceof HTMLElement)) continue;
+    // Remember the button's original label once, so it can always be restored.
+    if (!node.hasAttribute('data-default-label')) {
+      node.setAttribute('data-default-label', (node.textContent || '').trim() || 'Connect wallet');
+    }
     if (wallet.address) {
       node.classList.add('dw-header-pill');
       node.setAttribute('aria-haspopup', 'menu');
-      node.setAttribute('aria-expanded', activeConnectedMenu ? 'true' : 'false');
+      node.setAttribute('aria-expanded', activeConnectedMenu && activeConnectedMenu.opener === node ? 'true' : 'false');
       node.setAttribute('title', wallet.address);
-      node.setAttribute('aria-label', `Connected wallet ${shortAddress(wallet.address)}`);
-      node.replaceChildren(
-        makePillIcon(),
-        el('span', { text: shortAddress(wallet.address) })
+      node.setAttribute(
+        'aria-label',
+        `${wallet.name || 'Wallet'} connected, ${shortAddress(wallet.address)}. Open wallet menu`
       );
+      node.replaceChildren(makePillIcon(), el('span', { text: shortAddress(wallet.address) }));
     } else {
       node.classList.remove('dw-header-pill');
-      node.removeAttribute('aria-haspopup');
+      node.setAttribute('aria-haspopup', 'dialog');
       node.removeAttribute('aria-expanded');
       node.removeAttribute('title');
       node.removeAttribute('aria-label');
-      node.textContent = 'Connect wallet';
+      node.textContent = node.getAttribute('data-default-label') || 'Connect wallet';
     }
   }
 }
@@ -1498,6 +1648,32 @@ function findAnchorButton() {
   return all[0] instanceof HTMLElement ? all[0] : null;
 }
 
+async function copyText(value) {
+  if (navigator.clipboard && typeof navigator.clipboard.writeText === 'function') {
+    try {
+      await navigator.clipboard.writeText(value);
+      return true;
+    } catch {
+      // Fall through to the textarea fallback.
+    }
+  }
+  const textarea = el('textarea', { 'aria-hidden': 'true', tabindex: '-1' });
+  textarea.value = value;
+  textarea.setAttribute('readonly', '');
+  textarea.style.position = 'fixed';
+  textarea.style.left = '-9999px';
+  document.body.appendChild(textarea);
+  textarea.select();
+  let ok = false;
+  try {
+    ok = document.execCommand('copy');
+  } catch {
+    ok = false;
+  }
+  textarea.remove();
+  return ok;
+}
+
 function openConnectedMenu(anchorBtn) {
   ensureWalletStyles();
   closeConnectedMenu(false);
@@ -1507,16 +1683,19 @@ function openConnectedMenu(anchorBtn) {
   const opener = anchorBtn instanceof HTMLElement ? anchorBtn : findAnchorButton();
   const address = wallet.address;
   const explorerHref = `${EXPLORER_ADDRESS_BASE}${encodeURIComponent(address)}`;
+  const menuId = `dw-menu-${++modalSeq}`;
 
-  const disconnectBtn = el('button', {
+  const copyBtn = el('button', {
     type: 'button',
-    class: 'btn-secondary dw-menu-disconnect',
+    class: 'dw-menu-link',
     role: 'menuitem',
-    text: 'Disconnect',
+    text: 'Copy address',
     onClick: async () => {
-      close(false);
-      await disconnect();
-      showConnectPanel(DISCONNECT_NOTICE);
+      const ok = await copyText(address);
+      copyBtn.textContent = ok ? 'Copied' : 'Could not copy';
+      setTimeout(() => {
+        if (copyBtn.isConnected) copyBtn.textContent = 'Copy address';
+      }, 1600);
     },
   });
 
@@ -1529,28 +1708,53 @@ function openConnectedMenu(anchorBtn) {
     text: 'View on explorer',
   });
 
+  const switchBtn = el('button', {
+    type: 'button',
+    class: 'dw-menu-link',
+    role: 'menuitem',
+    text: 'Switch wallet',
+    onClick: () => {
+      close(false);
+      if (opener) opener.focus();
+      showConnectPanel('');
+    },
+  });
+
+  const disconnectBtn = el('button', {
+    type: 'button',
+    class: 'btn-secondary dw-menu-disconnect',
+    role: 'menuitem',
+    text: 'Disconnect',
+    onClick: () => {
+      close(false);
+      // Resets Draut synchronously; the wallet's revoke answer is not awaited.
+      disconnect();
+      if (opener && opener.isConnected) opener.focus();
+      toast(DISCONNECT_NOTICE);
+    },
+  });
+
+  const items = [copyBtn, explorerLink, switchBtn, disconnectBtn];
+
   const menu = el(
     'div',
     {
+      id: menuId,
       class: 'dw-menu-panel',
       role: 'menu',
-      'aria-label': 'Connected wallet menu',
+      'aria-label': 'Wallet menu',
       tabindex: '-1',
     },
     [
-      el('div', { class: 'dw-field' }, [
-        el('span', { class: 'dw-field-label', text: 'Connected address' }),
-        el('div', { class: 'dw-field-row' }, [
-          el('p', { class: 'dw-address', text: address }),
-          copyButton(address, 'Copy'),
+      el('div', { class: 'dw-menu-head' }, [
+        makeWalletIcon(wallet.icon, wallet.name, 'dw-wallet-icon', 'dw-wallet-fallback', '24'),
+        el('div', { class: 'dw-menu-head-text' }, [
+          el('p', { class: 'dw-menu-name', text: wallet.name || 'Wallet' }),
+          el('p', { class: 'dw-value-sub', title: address, text: shortAddress(address) }),
         ]),
       ]),
-      el('div', { class: 'dw-field' }, [
-        el('span', { class: 'dw-field-label', text: 'Network' }),
-        el('p', { class: 'dw-value-sub', text: networkLabel(wallet.chainId) }),
-      ]),
-      explorerLink,
-      disconnectBtn,
+      el('p', { class: 'dw-value-sub', text: networkLabel(wallet.chainId) }),
+      el('div', { class: 'dw-menu-items' }, items),
     ]
   );
 
@@ -1558,9 +1762,9 @@ function openConnectedMenu(anchorBtn) {
   let closed = false;
 
   function positionMenu() {
-    if (!opener) {
+    if (!opener || opener.getBoundingClientRect().width === 0) {
       menu.style.top = '72px';
-      menu.style.right = '16px';
+      menu.style.right = '12px';
       return;
     }
     const rect = opener.getBoundingClientRect();
@@ -1568,45 +1772,84 @@ function openConnectedMenu(anchorBtn) {
     let left = rect.right - width;
     if (left < 12) left = 12;
     if (left + width > window.innerWidth - 12) left = window.innerWidth - width - 12;
-    const top = Math.min(rect.bottom + 8, window.innerHeight - 260);
+    const menuHeight = menu.offsetHeight || 300;
+    const top = Math.min(rect.bottom + 8, window.innerHeight - menuHeight - 12);
     menu.style.left = `${Math.round(left)}px`;
     menu.style.top = `${Math.max(12, Math.round(top))}px`;
   }
 
+  function focusItem(index) {
+    const n = items.length;
+    items[((index % n) + n) % n].focus();
+  }
+
   function handleKeydown(event) {
-    if (event.key === 'Escape') {
-      event.preventDefault();
-      close(true);
+    const current = items.indexOf(/** @type {any} */ (document.activeElement));
+    switch (event.key) {
+      case 'Escape':
+        event.preventDefault();
+        close(true);
+        break;
+      case 'ArrowDown':
+        event.preventDefault();
+        focusItem(current + 1);
+        break;
+      case 'ArrowUp':
+        event.preventDefault();
+        focusItem(current < 0 ? items.length - 1 : current - 1);
+        break;
+      case 'Home':
+        event.preventDefault();
+        focusItem(0);
+        break;
+      case 'End':
+        event.preventDefault();
+        focusItem(items.length - 1);
+        break;
+      case 'Tab':
+        event.preventDefault();
+        focusItem(event.shiftKey ? current - 1 : current + 1);
+        break;
+      default:
+        break;
     }
   }
 
   function close(restoreFocus = false) {
     if (closed) return;
     closed = true;
-    activeConnectedMenu = null;
-    document.removeEventListener('keydown', handleKeydown);
+    if (activeConnectedMenu && activeConnectedMenu.close === close) activeConnectedMenu = null;
+    document.removeEventListener('keydown', handleKeydown, true);
     window.removeEventListener('resize', positionMenu);
     backdrop.remove();
     menu.remove();
+    if (opener) opener.removeAttribute('aria-controls');
     syncHeaderWalletButtons();
     if (restoreFocus && opener && opener.isConnected && typeof opener.focus === 'function') {
       opener.focus();
     }
   }
 
-  backdrop.addEventListener('mousedown', () => close(true));
-  document.addEventListener('keydown', handleKeydown);
+  // Outside click / tap closes (the transparent backdrop covers the page).
+  backdrop.addEventListener('click', (event) => {
+    event.preventDefault();
+    event.stopPropagation();
+    close(true);
+  });
+  document.addEventListener('keydown', handleKeydown, true);
   window.addEventListener('resize', positionMenu);
 
   document.body.appendChild(backdrop);
   document.body.appendChild(menu);
   positionMenu();
-  activeConnectedMenu = { close };
+  activeConnectedMenu = { close, opener };
+  if (opener) opener.setAttribute('aria-controls', menuId);
   syncHeaderWalletButtons();
 
   requestAnimationFrame(() => {
     if (!closed) {
-      explorerLink.focus();
+      positionMenu();
+      copyBtn.focus();
     }
   });
 
@@ -1614,35 +1857,22 @@ function openConnectedMenu(anchorBtn) {
 }
 
 /* ============================================================
- * Connect panel
+ * Connect panel (wallet picker)
  * ============================================================ */
 
 function createRowIcon(entry) {
-  if (entry.icon) {
-    const img = el('img', {
-      class: 'dw-wallet-icon',
-      src: entry.icon,
-      alt: '',
-      width: '24',
-      height: '24',
-    });
-    img.addEventListener('error', () => {
-      img.replaceWith(
-        el('span', {
-          class: 'dw-wallet-fallback',
-          'aria-hidden': 'true',
-          text: entry.name.slice(0, 1).toUpperCase(),
-        })
-      );
-    });
-    return img;
-  }
-  return el('span', {
-    class: 'dw-wallet-fallback',
-    'aria-hidden': 'true',
-    text: entry.name.slice(0, 1).toUpperCase(),
-  });
+  return makeWalletIcon(entry.icon, entry.name, 'dw-wallet-icon', 'dw-wallet-fallback', '24');
 }
+
+function isMobileDevice() {
+  if (typeof navigator === 'undefined') return false;
+  const ua = String(navigator.userAgent || '');
+  if (/Android|iPhone|iPad|iPod|Mobile/i.test(ua)) return true;
+  // iPadOS reports a desktop UA; touch points give it away.
+  return /Macintosh/.test(ua) && Number(navigator.maxTouchPoints) > 1;
+}
+
+let connectAttemptSeq = 0;
 
 function showConnectPanel(initialNotice = '') {
   return new Promise((resolve) => {
@@ -1672,18 +1902,24 @@ function showConnectPanel(initialNotice = '') {
 
     const detectedRows = [];
     for (const entry of detected) {
+      const chip = el('span', { class: 'dw-chip dw-chip-detected', text: 'Installed' });
       const btn = /** @type {HTMLButtonElement} */ (
         el(
           'button',
           {
             type: 'button',
             class: 'btn-secondary dw-wallet-btn',
+            'aria-label': `${entry.name}, installed. Connect`,
             onClick: async () => {
               if (btn.disabled) return;
               setError('');
+              const attempt = ++connectAttemptSeq;
               btn.disabled = true;
+              chip.textContent = 'Waiting…';
               try {
+                // Connect through this exact provider, never window.ethereum.
                 const accounts = await entry.provider.request({ method: 'eth_requestAccounts' });
+                if (attempt !== connectAttemptSeq) return; // A newer pick replaced this one.
                 const address =
                   Array.isArray(accounts) && accounts.length > 0 ? String(accounts[0]) : null;
                 if (!address) {
@@ -1692,25 +1928,32 @@ function showConnectPanel(initialNotice = '') {
                 }
                 let chainId = null;
                 try {
-                  const rawChain = await entry.provider.request({ method: 'eth_chainId' });
-                  chainId = parseChainId(rawChain);
+                  chainId = parseChainId(await entry.provider.request({ method: 'eth_chainId' }));
                 } catch {
                   chainId = null;
                 }
-                attachProviderListeners(entry.provider);
-                wallet.provider = entry.provider;
-                wallet.address = address;
-                wallet.chainId = chainId;
-                wallet.name = entry.name;
-                wallet.icon = entry.icon || '';
+                if (attempt !== connectAttemptSeq) return;
+                setManuallyDisconnected(false);
                 rememberWallet(entry);
-                notifySubscribers();
+                setConnectedWallet({
+                  provider: entry.provider,
+                  address,
+                  chainId,
+                  name: entry.name,
+                  icon: entry.icon,
+                  rdns: entry.rdns,
+                });
                 if (modalRef) modalRef.close(true);
+                if (chainId !== CHAIN_ID) {
+                  // Existing network-switch flow, on the selected provider.
+                  await requireChain();
+                }
                 finish(address);
               } catch (err) {
+                if (attempt !== connectAttemptSeq) return;
                 if (isUserRejection(err)) {
-                  if (modalRef) modalRef.close(true);
-                  finish(null);
+                  // Nothing was connected; the header button stays in its default state.
+                  setError('You cancelled the request in your wallet.');
                   return;
                 }
                 if (isPendingRequestError(err)) {
@@ -1720,14 +1963,11 @@ function showConnectPanel(initialNotice = '') {
                 setError(humanizeError(err));
               } finally {
                 btn.disabled = false;
+                chip.textContent = 'Installed';
               }
             },
           },
-          [
-            createRowIcon(entry),
-            el('span', { class: 'dw-wallet-row-label', text: entry.name }),
-            el('span', { class: 'dw-chip dw-chip-detected', text: 'DETECTED' }),
-          ]
+          [createRowIcon(entry), el('span', { class: 'dw-wallet-row-label', text: entry.name }), chip]
         )
       );
       detectedRows.push(btn);
@@ -1743,11 +1983,12 @@ function showConnectPanel(initialNotice = '') {
             href: entry.url,
             target: '_blank',
             rel: 'noopener noreferrer',
+            'aria-label': `Install ${entry.name} (opens its official site in a new tab)`,
           },
           [
             createRowIcon(entry),
             el('span', { class: 'dw-wallet-row-label', text: entry.name }),
-            el('span', { class: 'dw-chip dw-chip-install', text: 'INSTALL' }),
+            el('span', { class: 'dw-chip dw-chip-install', text: 'Install' }),
           ]
         )
       );
@@ -1763,6 +2004,7 @@ function showConnectPanel(initialNotice = '') {
           onClick: async () => {
             if (mobileBtn.disabled) return;
             setError('');
+            ++connectAttemptSeq;
             mobileBtn.disabled = true;
             mobileLabel.textContent = 'Opening…';
             try {
@@ -1793,6 +2035,15 @@ function showConnectPanel(initialNotice = '') {
         el('p', {
           class: 'dw-note',
           text: 'Connecting shows us your public address. Nothing more.',
+        })
+      );
+    }
+
+    if (detectedRows.length === 0 && isMobileDevice()) {
+      bodyNodes.push(
+        el('p', {
+          class: 'dw-notice',
+          text: "On a phone? Open this site in your wallet app's built-in browser to connect.",
         })
       );
     }
@@ -1834,15 +2085,19 @@ function showConnectPanel(initialNotice = '') {
 }
 
 /**
- * Open the wallet connection panel, or the connected header menu if already connected.
+ * Header / inline entry point. Not connected: open the wallet picker.
+ * Connected: toggle the wallet menu anchored to the clicked button.
+ * Never asks for a signature or a transaction.
+ * @param {HTMLElement} [anchorBtn]
  * @returns {Promise<string | null>}
  */
-export function openConnectPanel() {
+export function openConnectPanel(anchorBtn) {
   if (wallet.address) {
-    if (activeConnectedMenu) {
+    const anchor = anchorBtn instanceof HTMLElement ? anchorBtn : findAnchorButton();
+    if (activeConnectedMenu && activeConnectedMenu.opener === anchor) {
       closeConnectedMenu(true);
     } else {
-      openConnectedMenu(findAnchorButton());
+      openConnectedMenu(anchor);
     }
     return Promise.resolve(wallet.address);
   }
@@ -1859,12 +2114,14 @@ export function openConnectPanel() {
  * @returns {Promise<boolean>}
  */
 export async function requireChain() {
-  if (!wallet.provider || typeof wallet.provider.request !== 'function') {
+  // Always the provider the person picked (never window.ethereum).
+  const provider = getProvider();
+  if (!provider) {
     return false;
   }
 
   try {
-    const raw = await wallet.provider.request({ method: 'eth_chainId' });
+    const raw = await provider.request({ method: 'eth_chainId' });
     wallet.chainId = parseChainId(raw);
     notifySubscribers();
   } catch {
@@ -1910,7 +2167,7 @@ export async function requireChain() {
       onClick: async () => {
         setError('');
         try {
-          await wallet.provider.request({
+          await provider.request({
             method: 'wallet_switchEthereumChain',
             params: [{ chainId: CHAIN_ID_HEX }],
           });
@@ -1921,7 +2178,7 @@ export async function requireChain() {
               : undefined;
           if (code === 4902) {
             try {
-              await wallet.provider.request({
+              await provider.request({
                 method: 'wallet_addEthereumChain',
                 params: [
                   {
@@ -1943,7 +2200,7 @@ export async function requireChain() {
         }
 
         try {
-          const nextRaw = await wallet.provider.request({ method: 'eth_chainId' });
+          const nextRaw = await provider.request({ method: 'eth_chainId' });
           wallet.chainId = parseChainId(nextRaw);
           notifySubscribers();
         } catch {
@@ -2193,12 +2450,13 @@ function utf8ToHex(text) {
  * @returns {Promise<{ result?: string, error?: string }>}
  */
 export async function personalSign(message) {
-  if (!wallet.provider || !wallet.address) {
+  const provider = getProvider();
+  if (!provider || !wallet.address) {
     return { error: 'Connect a wallet first before signing a message.' };
   }
 
   try {
-    const signature = await wallet.provider.request({
+    const signature = await provider.request({
       method: 'personal_sign',
       params: [utf8ToHex(message), wallet.address],
     });
@@ -2215,7 +2473,8 @@ export async function personalSign(message) {
  * @returns {Promise<{ result?: string, error?: string }>}
  */
 export async function signTypedData(typedData) {
-  if (!wallet.provider || !wallet.address) {
+  const provider = getProvider();
+  if (!provider || !wallet.address) {
     return { error: 'Connect a wallet first before signing typed data.' };
   }
 
@@ -2301,7 +2560,7 @@ export async function signTypedData(typedData) {
   }
 
   try {
-    const signature = await wallet.provider.request({
+    const signature = await provider.request({
       method: 'eth_signTypedData_v4',
       params: [wallet.address, JSON.stringify(decoded.parsed)],
     });
