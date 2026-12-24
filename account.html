@@ -64,6 +64,12 @@
         align-items: flex-start;
       }
 
+      .ac-signed-out-copy {
+        display: flex;
+        flex-direction: column;
+        gap: 8px;
+      }
+
       .ac-promises {
         list-style: none;
         margin: 0;
@@ -562,11 +568,17 @@
           <div id="account-status" role="status" aria-live="polite"></div>
 
           <section id="signed-out-panel" class="panel ac-signed-out">
+            <div class="ac-signed-out-copy">
+              <h2 id="account-connect-title" class="ac-title">Connect your wallet</h2>
+              <p id="account-connect-note" class="ac-desc">
+                Choose a wallet to continue. Draut only reads your public address until you sign in.
+              </p>
+            </div>
             <button id="account-connect-btn" type="button" class="btn-primary">
               Connect wallet
             </button>
             <ul class="ac-promises">
-              <li>Connecting shows us your public address. Nothing more.</li>
+              <li id="account-connect-promise">Connecting shows us your public address. Nothing more.</li>
               <li>We never ask for a seed phrase or a private key.</li>
               <li>Your balance lives in a contract, not with us. You can withdraw it without asking anyone.</li>
             </ul>

@@ -8,9 +8,11 @@
  * - Never requests a token approval.
  * - BigInt only for amount maths.
  * - Never surfaces raw RPC error strings to the person.
+ * - Wallet connections are always user-initiated; never auto-connect on load.
  */
 
 import { el, copyButton, toast } from './ui.js';
+import { WALLET_LOGOS } from './wallet-logos.js';
 
 const WALLETCONNECT_PROJECT_ID = "10e1534b4ca2da97d9ae740d9613e2c4";
 
@@ -26,13 +28,9 @@ export const NATIVE_CURRENCY = Object.freeze({
 
 const WALLET_STORAGE_KEY = 'draut.wallet';
 const EXPLORER_ADDRESS_BASE = 'https://robinhoodchain.blockscout.com/address/';
-const DISCONNECT_NOTICE =
-  'Draut has forgotten your wallet. To remove this site from the wallet itself, use its connected sites list.';
 const PENDING_REQUEST_ERROR =
   'A request is already open in your wallet. Open your wallet window to finish it.';
 
-/** Set after a manual disconnect; cleared only when the person picks a wallet again. */
-const MANUAL_DISCONNECT_KEY = 'draut.wallet.disconnected';
 /**
  * Wallet-session keys this app writes (exact keys, and prefixes written by the
  * optional WalletConnect / AppKit flow). Reports, history and spending keys are
@@ -40,15 +38,16 @@ const MANUAL_DISCONNECT_KEY = 'draut.wallet.disconnected';
  */
 const WALLET_SESSION_KEYS = Object.freeze([WALLET_STORAGE_KEY]);
 const WALLET_SESSION_PREFIXES = Object.freeze(['@appkit/', '@w3m/', 'wc@2:', 'W3M_']);
-
 /*
- * The five wallets always listed in the picker. Any other EIP-6963 wallet the
- * person has installed is listed after these.
+ * The wallets always listed in the picker, in this fixed order. Each row shows
+ * whether that wallet is installed in this browser. Any other EIP-6963 or
+ * injected wallet the person has is listed after these.
  * rdns sources: Rabby "io.rabby" (rabby.io/docs/integrating-rabby-wallet),
- * Trust "com.trustwallet.app" (developer.trustwallet.com browser-extension/evm).
- * MetaMask "io.metamask", Coinbase "com.coinbase.wallet" and OKX "com.okex.wallet"
- * are the values used by wagmi / ethers / RainbowKit; their own docs do not print
- * them, so a name alias match is kept as a fallback.
+ * Trust "com.trustwallet.app" (developer.trustwallet.com browser-extension/evm),
+ * Phantom "app.phantom" and Brave "com.brave.wallet". MetaMask "io.metamask",
+ * Coinbase "com.coinbase.wallet" and OKX "com.okex.wallet" are the values used
+ * by wagmi / ethers / RainbowKit; their own docs do not print them, so a name
+ * alias match is kept as a fallback.
  * Install links point only at each wallet's own domain.
  */
 const WALLET_CATALOGUE = Object.freeze([
@@ -58,6 +57,31 @@ const WALLET_CATALOGUE = Object.freeze([
     url: 'https://metamask.io/download/',
     rdns: ['io.metamask', 'io.metamask.flask', 'io.metamask.mmi'],
     aliases: ['metamask'],
+    logo: WALLET_LOGOS.metamask,
+  }),
+  Object.freeze({
+    id: 'coinbase',
+    name: 'Coinbase Wallet',
+    url: 'https://wallet.coinbase.com',
+    rdns: ['com.coinbase.wallet', 'com.coinbase.wallet.extension'],
+    aliases: ['coinbase'],
+    logo: WALLET_LOGOS.coinbase,
+  }),
+  Object.freeze({
+    id: 'trust',
+    name: 'Trust Wallet',
+    url: 'https://trustwallet.com/download',
+    rdns: ['com.trustwallet.app'],
+    aliases: ['trust wallet', 'trust'],
+    logo: WALLET_LOGOS.trust,
+  }),
+  Object.freeze({
+    id: 'okx',
+    name: 'OKX Wallet',
+    url: 'https://web3.okx.com/download',
+    rdns: ['com.okex.wallet', 'com.okx.wallet'],
+    aliases: ['okx', 'okex'],
+    logo: WALLET_LOGOS.okx,
   }),
   Object.freeze({
     id: 'rabby',
@@ -65,29 +89,38 @@ const WALLET_CATALOGUE = Object.freeze([
     url: 'https://rabby.io',
     rdns: ['io.rabby'],
     aliases: ['rabby'],
+    logo: WALLET_LOGOS.rabby,
   }),
   Object.freeze({
-    id: 'coinbase',
-    name: 'Coinbase Wallet',
-    url: 'https://wallet.coinbase.com',
-    rdns: ['com.coinbase.wallet'],
-    aliases: ['coinbase'],
+    id: 'phantom',
+    name: 'Phantom',
+    url: 'https://phantom.app/download',
+    rdns: ['app.phantom'],
+    aliases: ['phantom'],
+    logo: WALLET_LOGOS.phantom,
   }),
   Object.freeze({
-    id: 'okx',
-    name: 'OKX Wallet',
-    url: 'https://web3.okx.com/download',
-    rdns: ['com.okex.wallet'],
-    aliases: ['okx', 'okex'],
-  }),
-  Object.freeze({
-    id: 'trust',
-    name: 'Trust Wallet',
-    url: 'https://trustwallet.com',
-    rdns: ['com.trustwallet.app'],
-    aliases: ['trust wallet'],
+    id: 'brave',
+    name: 'Brave Wallet',
+    url: 'https://brave.com/wallet/',
+    rdns: ['com.brave.wallet'],
+    aliases: ['brave wallet', 'brave'],
+    logo: WALLET_LOGOS.brave,
   }),
 ]);
+
+/** Bundled logos for wallets that are not in the fixed list but are common. */
+const EXTRA_LOGOS_BY_RDNS = Object.freeze({
+  'app.backpack': WALLET_LOGOS.backpack,
+});
+
+/** Official bundled logo for a wallet rdns, or '' if none is bundled. */
+function logoForRdns(rdns) {
+  const key = String(rdns || '').toLowerCase();
+  if (!key) return '';
+  const cat = WALLET_CATALOGUE.find((c) => c.rdns.includes(key));
+  return cat ? cat.logo : EXTRA_LOGOS_BY_RDNS[key] || '';
+}
 
 const RPC_TIMEOUT_MS = 12_000;
 const RPC_RETRY_DELAY_MS = 600;
@@ -256,6 +289,11 @@ function networkLabel(chainId) {
   return 'Unknown network';
 }
 
+/**
+ * Remember the wallet the person picked, so moving between Draut pages keeps
+ * the same wallet. Only the wallet identity is stored, never an address.
+ * Cleared on Disconnect.
+ */
 function rememberWallet(entry) {
   try {
     if (typeof window === 'undefined' || !window.localStorage) return;
@@ -278,7 +316,7 @@ function readRememberedWallet() {
     const raw = window.localStorage.getItem(WALLET_STORAGE_KEY);
     if (!raw) return null;
     const parsed = JSON.parse(raw);
-    return parsed && typeof parsed === 'object' ? parsed : null;
+    return parsed && typeof parsed === 'object' && (parsed.rdns || parsed.id) ? parsed : null;
   } catch {
     return null;
   }
@@ -301,26 +339,6 @@ function forgetWallet() {
     } catch {
       // Ignore storage errors.
     }
-  }
-}
-
-function setManuallyDisconnected(on) {
-  try {
-    if (typeof window === 'undefined' || !window.localStorage) return;
-    if (on) window.localStorage.setItem(MANUAL_DISCONNECT_KEY, '1');
-    else window.localStorage.removeItem(MANUAL_DISCONNECT_KEY);
-  } catch {
-    // Ignore storage errors.
-  }
-}
-
-function isManuallyDisconnected() {
-  try {
-    return typeof window !== 'undefined' && window.localStorage
-      ? window.localStorage.getItem(MANUAL_DISCONNECT_KEY) === '1'
-      : false;
-  } catch {
-    return false;
   }
 }
 
@@ -469,8 +487,12 @@ export function decodeTypedDataForReview(typedData) {
 
 const subscribers = new Set();
 let attachedProvider = null;
-/** Bumped on every connect / disconnect so late wallet answers are ignored. */
-let connectionGeneration = 0;
+/**
+ * Bumped on every connect and disconnect. A silent restore that started
+ * before the person acted checks this and gives up, so a late wallet answer
+ * can never undo a Disconnect or replace a wallet the person just picked.
+ */
+let connectionSeq = 0;
 
 function notifySubscribers() {
   const snapshot = {
@@ -495,7 +517,7 @@ function notifySubscribers() {
  * @param {{ forget?: boolean }} [opts]
  */
 function resetWalletState({ forget = true } = {}) {
-  connectionGeneration += 1;
+  connectionSeq += 1;
   detachProviderListeners();
   if (forget) forgetWallet();
   closeConnectedMenu(false);
@@ -511,7 +533,7 @@ function resetWalletState({ forget = true } = {}) {
 
 /** Make a provider the selected one. Old listeners are always removed first. */
 function setConnectedWallet({ provider, address, chainId, name, icon, rdns = '', kind = 'injected' }) {
-  connectionGeneration += 1;
+  connectionSeq += 1;
   attachProviderListeners(provider);
   wallet.provider = provider;
   wallet.address = address;
@@ -615,15 +637,14 @@ export function getProvider() {
 
 /**
  * Disconnect: reset Draut immediately (no reload, no waiting on the wallet),
- * remember that this was manual, then ask the wallet to revoke permissions in
- * the background. Never claims the wallet itself forgot the site.
+ * then ask the wallet to revoke permissions in the background. Never claims
+ * the wallet itself forgot the site.
  * @returns {Promise<void>} resolves once the background revoke attempt settles
  */
 export function disconnect() {
   const prevProvider = wallet.provider;
   const prevKind = wallet.kind;
 
-  setManuallyDisconnected(true);
   resetWalletState({ forget: true });
 
   if (!prevProvider || typeof prevProvider.request !== 'function') {
@@ -670,65 +691,146 @@ function ensureDiscoveryListener() {
     const detail = event && 'detail' in event ? event.detail : null;
     if (!detail || !detail.provider || !detail.info) return;
     if (typeof detail.provider.request !== 'function') return;
-    const rdns = typeof detail.info.rdns === 'string' ? detail.info.rdns : '';
-    // Key by rdns so a re-announcement replaces rather than duplicates.
+    const rdns = typeof detail.info.rdns === 'string' ? detail.info.rdns.trim() : '';
+    // Key by rdns so a re-announcement never duplicates a wallet.
     const key = String(rdns || detail.info.uuid || detail.info.name || announcedProviders.size);
+    // First announcement wins: a later provider claiming the same rdns cannot
+    // take over a wallet that is already listed.
+    if (announcedProviders.has(key)) return;
     const entry = {
       id: key,
-      name: String(detail.info.name || 'Browser wallet'),
+      name: String(detail.info.name || 'Browser wallet').trim(),
       icon: safeIcon(detail.info.icon),
       rdns,
       provider: detail.provider,
     };
     announcedProviders.set(key, entry);
-    maybeRestoreFrom(entry);
+    // A wallet that announces late may be the one the person picked earlier.
+    restoreRememberedWallet();
   });
 }
+
+let requestingProviders = false;
 
 function requestProviders() {
   if (typeof window === 'undefined') return;
   ensureDiscoveryListener();
+  // Wallets answer synchronously; guard against re-entry from the announce handler.
+  if (requestingProviders) return;
+  requestingProviders = true;
   try {
     window.dispatchEvent(new Event('eip6963:requestProvider'));
   } catch {
     // Ignore environments without Event constructor support.
+  } finally {
+    requestingProviders = false;
   }
 }
 
-function discoverProviders() {
+/**
+ * Best-effort identity for a legacy (non EIP-6963) provider from its flags.
+ * Many wallets also set isMetaMask for compatibility, so specific flags are
+ * checked first and isMetaMask last.
+ */
+function providerIdentity(provider, fallbackName = 'Browser wallet') {
+  const p = /** @type {any} */ (provider || {});
+  if (p.isBackpack) return { name: 'Backpack', rdns: 'app.backpack' };
+  const isRabby = Boolean(p.isRabby);
+  const isCoinbase = Boolean(p.isCoinbaseWallet || p.isCoinbaseWalletExtension);
+  const isOkx = Boolean(p.isOkxWallet || p.isOKExWallet);
+  const isTrust = Boolean(p.isTrust || p.isTrustWallet);
+  const isPhantom = Boolean(p.isPhantom);
+  const isBrave = Boolean(p.isBraveWallet);
+  const isMetaMask = Boolean(p.isMetaMask);
+
+  if (isRabby) return { name: 'Rabby', rdns: 'io.rabby' };
+  if (isCoinbase) return { name: 'Coinbase Wallet', rdns: 'com.coinbase.wallet' };
+  if (isOkx) return { name: 'OKX Wallet', rdns: 'com.okex.wallet' };
+  if (isTrust) return { name: 'Trust Wallet', rdns: 'com.trustwallet.app' };
+  if (isPhantom) return { name: 'Phantom', rdns: 'app.phantom' };
+  if (isBrave) return { name: 'Brave Wallet', rdns: 'com.brave.wallet' };
+  if (isMetaMask) return { name: 'MetaMask', rdns: 'io.metamask' };
+  return { name: fallbackName, rdns: '' };
+}
+
+/**
+ * Discover every injected wallet, not only the one that happened to win
+ * window.ethereum. EIP-6963 announcements are merged with legacy
+ * window.ethereum.providers arrays and a few well-known extension globals.
+ * @param {{ request?: boolean }} [opts] request=false reads what is already known.
+ */
+function discoverProviders({ request = true } = {}) {
   if (typeof window === 'undefined') return [];
-  requestProviders();
+  if (request) requestProviders();
 
-  if (announcedProviders.size > 0) {
-    return Array.from(announcedProviders.values());
+  const found = [];
+  const seenProviders = new Set();
+  const seenRdns = new Set();
+  const seenNames = new Set();
+  const norm = (value) => String(value || '').trim().toLowerCase();
+
+  // One row per wallet: the same provider object, rdns or display name is
+  // never listed twice.
+  function add({ provider, name, rdns, icon, id }) {
+    if (!provider || typeof provider.request !== 'function') return;
+    const rdnsKey = norm(rdns);
+    const nameKey = norm(name);
+    if (seenProviders.has(provider)) return;
+    if (rdnsKey && seenRdns.has(rdnsKey)) return;
+    if (nameKey && seenNames.has(nameKey)) return;
+    seenProviders.add(provider);
+    if (rdnsKey) seenRdns.add(rdnsKey);
+    if (nameKey) seenNames.add(nameKey);
+    found.push({
+      id: String(id || rdns || `injected-${found.length}`),
+      name: String(name || 'Browser wallet'),
+      // The wallet's own EIP-6963 icon first, then the bundled official logo.
+      icon: safeIcon(icon) || logoForRdns(rdns),
+      rdns: String(rdns || ''),
+      provider,
+    });
   }
 
-  // Fallback only when no wallet announced itself via EIP-6963.
-  const eth = /** @type {any} */ (window).ethereum;
-  if (eth && typeof eth.request === 'function') {
-    const isRabby = Boolean(eth.isRabby);
-    const isCoinbase = Boolean(eth.isCoinbaseWallet);
-    const isOkx = Boolean(eth.isOkxWallet || eth.isOKExWallet);
-    const isTrust = Boolean(eth.isTrust || eth.isTrustWallet);
-    const isMetaMask =
-      Boolean(eth.isMetaMask) && !isRabby && !isOkx && !isTrust && !eth.isBraveWallet && !eth.isPhantom;
+  // 1. EIP-6963. Each wallet announces its own name, rdns and icon, which are
+  //    used as-is. Provider flags are ignored here: wallets such as Phantom and
+  //    Backpack set isMetaMask for compatibility, which used to rename them to
+  //    "MetaMask" and list MetaMask twice. Known rdns go first so a look-alike
+  //    entry with the same name never replaces the real wallet.
+  const announced = Array.from(announcedProviders.values());
+  const known = announced.filter((e) => logoForRdns(e.rdns));
+  const other = announced.filter((e) => !logoForRdns(e.rdns));
+  for (const entry of [...known, ...other]) add(entry);
+  const anyAnnounced = found.length > 0;
 
-    const name = isRabby
-      ? 'Rabby'
-      : isCoinbase
-        ? 'Coinbase Wallet'
-        : isOkx
-          ? 'OKX Wallet'
-          : isTrust
-            ? 'Trust Wallet'
-            : isMetaMask
-              ? 'MetaMask'
-              : 'Browser wallet';
-
-    return [{ id: 'window-ethereum', name, icon: '', rdns: '', provider: eth }];
+  // 2. Legacy injection, for wallets that do not support EIP-6963.
+  const w = /** @type {any} */ (window);
+  const legacy = [
+    { provider: w.rabby, name: 'Rabby', rdns: 'io.rabby' },
+    { provider: w.coinbaseWalletExtension, name: 'Coinbase Wallet', rdns: 'com.coinbase.wallet' },
+    { provider: w.okxwallet, name: 'OKX Wallet', rdns: 'com.okex.wallet' },
+    { provider: w.trustwallet, name: 'Trust Wallet', rdns: 'com.trustwallet.app' },
+    { provider: w.phantom && w.phantom.ethereum, name: 'Phantom', rdns: 'app.phantom' },
+    { provider: w.brave && w.brave.ethereum, name: 'Brave Wallet', rdns: 'com.brave.wallet' },
+  ];
+  const eth = w.ethereum;
+  if (eth && Array.isArray(eth.providers)) {
+    for (const p of eth.providers) legacy.push({ provider: p, name: '', rdns: '' });
   }
+  if (eth) legacy.push({ provider: eth, name: '', rdns: '' });
 
-  return [];
+  legacy.forEach((item, i) => {
+    if (!item.provider) return;
+    const identity = providerIdentity(item.provider);
+    const rdns = item.rdns || identity.rdns;
+    const name = item.name || identity.name;
+    // Once any wallet has announced itself, a legacy provider that only says
+    // "MetaMask" (or nothing) is one of those wallets seen through
+    // window.ethereum. Listing it again is what produced duplicate rows.
+    if (anyAnnounced && (!rdns || rdns === 'io.metamask')) return;
+    add({ provider: item.provider, name, rdns, icon: '', id: rdns || `window-ethereum-${i}` });
+  });
+
+  return found;
 }
 
 function matchesCatalogueEntry(providerEntry, catEntry) {
@@ -743,29 +845,32 @@ function matchesCatalogueEntry(providerEntry, catEntry) {
   return false;
 }
 
+/**
+ * One row per catalogue wallet in fixed order (installed or not), followed by
+ * any other wallet found in this browser.
+ */
 function buildWalletList(providers) {
   const used = new Set();
-  const detected = [];
-  const install = [];
+  const rows = [];
 
   for (const cat of WALLET_CATALOGUE) {
     const match = providers.find((p) => !used.has(p.id) && matchesCatalogueEntry(p, cat));
     if (match) {
       used.add(match.id);
-      detected.push({
+      rows.push({
         id: match.id,
-        name: match.name || cat.name,
-        icon: safeIcon(match.icon),
+        name: cat.name,
+        icon: safeIcon(match.icon) || cat.logo,
         rdns: match.rdns || '',
         provider: match.provider,
         detected: true,
         url: cat.url,
       });
     } else {
-      install.push({
+      rows.push({
         id: cat.id,
         name: cat.name,
-        icon: '',
+        icon: cat.logo,
         rdns: '',
         provider: null,
         detected: false,
@@ -776,49 +881,63 @@ function buildWalletList(providers) {
 
   for (const extra of providers) {
     if (!used.has(extra.id)) {
-      detected.push({
+      rows.push({
         id: extra.id,
         name: extra.name,
         icon: safeIcon(extra.icon),
         rdns: extra.rdns || '',
         provider: extra.provider,
         detected: true,
+        extra: true,
         url: '',
       });
     }
   }
 
-  return { detected, install };
+  return rows;
 }
 
 /* ------------------------------------------------------------
- * Silent session restore: eth_accounts only, last-picked wallet only,
- * never after a manual disconnect.
+ * Keep the picked wallet when moving between pages.
+ * - Only the wallet the person explicitly picked is restored.
+ * - Uses eth_accounts only: it never opens a wallet prompt and never falls
+ *   back to window.ethereum or another wallet.
+ * - Nothing is restored after Disconnect (the remembered wallet is cleared).
  * ------------------------------------------------------------ */
 
-let restoreInFlight = false;
-let restoreDone = false;
+/** 'idle' until a restore is attempted, 'running' while waiting on the wallet, then 'done'. */
+let restoreState = 'idle';
 
-function rememberedMatches(entry) {
-  const remembered = readRememberedWallet();
-  if (!remembered) return false;
+function matchesRemembered(entry, remembered) {
   const rRdns = String(remembered.rdns || '').toLowerCase();
   if (rRdns) return String(entry.rdns || '').toLowerCase() === rRdns;
-  // Only the window.ethereum fallback is remembered without an rdns.
-  return remembered.id === 'window-ethereum' && entry.id === 'window-ethereum';
+  return Boolean(remembered.id) && String(entry.id || '') === String(remembered.id);
 }
 
-async function maybeRestoreFrom(entry) {
-  if (restoreDone || restoreInFlight || wallet.address) return;
-  if (isManuallyDisconnected()) return;
-  if (!entry || !entry.provider || !rememberedMatches(entry)) return;
+async function restoreRememberedWallet() {
+  if (restoreState !== 'idle' || wallet.address) return;
+  const remembered = readRememberedWallet();
+  if (!remembered) {
+    restoreState = 'done';
+    return;
+  }
 
-  restoreInFlight = true;
-  const gen = connectionGeneration;
+  const entry = discoverProviders({ request: false }).find((p) => matchesRemembered(p, remembered));
+  // The wallet has not injected itself yet; a later announcement retries.
+  if (!entry) return;
+
+  restoreState = 'running';
+  const seq = connectionSeq;
   try {
     const accounts = await entry.provider.request({ method: 'eth_accounts' });
+    if (seq !== connectionSeq || wallet.address) return;
     const address = Array.isArray(accounts) && accounts.length > 0 ? String(accounts[0]) : null;
-    if (!address || wallet.address || gen !== connectionGeneration || isManuallyDisconnected()) return;
+    if (!address) {
+      // The wallet no longer lets Draut see an account (for example the site
+      // was removed in the wallet). Forget it so the default state shows.
+      forgetWallet();
+      return;
+    }
 
     let chainId = null;
     try {
@@ -826,9 +945,8 @@ async function maybeRestoreFrom(entry) {
     } catch {
       chainId = null;
     }
-    if (wallet.address || gen !== connectionGeneration) return;
+    if (seq !== connectionSeq || wallet.address || !readRememberedWallet()) return;
 
-    restoreDone = true;
     setConnectedWallet({
       provider: entry.provider,
       address,
@@ -838,17 +956,15 @@ async function maybeRestoreFrom(entry) {
       rdns: entry.rdns,
     });
   } catch {
-    // Silent failure only: never prompt or throw on page load.
+    // Silent: a restore must never prompt or show an error on page load.
   } finally {
-    restoreInFlight = false;
+    restoreState = 'done';
   }
 }
 
-function silentReconnect() {
-  if (wallet.address || isManuallyDisconnected() || !readRememberedWallet()) return;
-  for (const entry of discoverProviders()) {
-    maybeRestoreFrom(entry);
-  }
+/** Stop any pending restore once the person opens the picker themselves. */
+function cancelPendingRestore() {
+  if (restoreState === 'idle') restoreState = 'done';
 }
 
 /* ------------------------------------------------------------
@@ -877,7 +993,20 @@ if (typeof window !== 'undefined') {
   } else {
     bindHeaderWalletButtons();
   }
-  setTimeout(silentReconnect, 120);
+
+  // Restore the wallet picked on an earlier page (eth_accounts only, no prompt).
+  restoreRememberedWallet();
+  // Legacy wallets that inject window.ethereum late.
+  window.addEventListener('ethereum#initialized', () => restoreRememberedWallet(), { once: true });
+  setTimeout(() => restoreRememberedWallet(), 600);
+
+  // Disconnect in one tab resets every other open Draut tab.
+  window.addEventListener('storage', (event) => {
+    if (event.key !== WALLET_STORAGE_KEY && event.key !== null) return;
+    if (wallet.address && wallet.kind === 'injected' && !readRememberedWallet()) {
+      resetWalletState({ forget: false });
+    }
+  });
 }
 
 /* ============================================================
@@ -900,6 +1029,8 @@ function ensureWalletStyles() {
       justify-content: center;
       padding: 20px;
       background-color: var(--ink-faint);
+      backdrop-filter: blur(3px);
+      -webkit-backdrop-filter: blur(3px);
     }
     .dw-panel {
       width: 100%;
@@ -909,6 +1040,7 @@ function ensureWalletStyles() {
       display: flex;
       flex-direction: column;
       gap: 18px;
+      box-shadow: 0 24px 80px var(--ink-faint);
     }
     .dw-head {
       display: flex;
@@ -954,19 +1086,32 @@ function ensureWalletStyles() {
     .dw-list {
       display: flex;
       flex-direction: column;
-      gap: 8px;
+      gap: 6px;
     }
     .dw-wallet-btn {
       width: 100%;
       justify-content: flex-start;
       gap: 12px;
       padding: 0 14px;
-      min-height: 56px;
-      height: 56px;
+      min-height: 54px;
+      height: 54px;
       text-align: left;
     }
-    .dw-wallet-row-label {
+    .dw-wallet-btn:not(:disabled):hover {
+      border-color: var(--ink-faint);
+    }
+    .dw-wallet-btn:disabled {
+      opacity: 1;
+      cursor: progress;
+    }
+    .dw-wallet-row-text {
       flex: 1 1 auto;
+      min-width: 0;
+      display: flex;
+      flex-direction: column;
+      gap: 3px;
+    }
+    .dw-wallet-row-label {
       min-width: 0;
       overflow: hidden;
       text-overflow: ellipsis;
@@ -974,7 +1119,35 @@ function ensureWalletStyles() {
       font-family: var(--font-sans);
       font-size: 14px;
       font-weight: 500;
+      line-height: 1.2;
       color: var(--ink);
+    }
+    .dw-wallet-row-sub {
+      min-width: 0;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+      font-family: var(--font-sans);
+      font-size: 12px;
+      font-weight: 400;
+      line-height: 1.2;
+      color: var(--ink-dim);
+    }
+    .dw-wallet-row-missing {
+      display: flex;
+      align-items: center;
+      border: 1px dashed var(--line);
+      border-radius: 10px;
+      background-color: var(--paper);
+      text-decoration: none;
+      transition: background-color 160ms ease, border-color 160ms ease;
+    }
+    .dw-wallet-row-missing:hover {
+      background-color: var(--card);
+      border-color: var(--ink-faint);
+    }
+    .dw-wallet-row-missing .dw-wallet-row-label {
+      color: var(--ink-dim);
     }
     .dw-chip {
       flex-shrink: 0;
@@ -992,47 +1165,35 @@ function ensureWalletStyles() {
       background-color: var(--card);
       color: var(--ink);
     }
+    .dw-chip-connected {
+      border: 1px solid var(--ink);
+      background-color: var(--ink);
+      color: var(--paper);
+    }
     .dw-chip-install {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
       border: 1px solid var(--line);
       background-color: transparent;
       color: var(--ink-dim);
     }
-    .dw-install-row {
-      display: flex;
-      align-items: center;
-      justify-content: flex-start;
-      gap: 12px;
-      width: 100%;
-      min-height: 56px;
-      height: 56px;
-      padding: 0 14px;
-      border: 1px dashed var(--line);
-      border-radius: 10px;
-      background-color: var(--paper);
-      color: var(--ink-dim);
-      opacity: 0.68;
-      text-decoration: none;
-      transition: opacity 160ms ease;
-    }
-    .dw-install-row:hover {
-      opacity: 0.92;
-    }
-    .dw-install-row .dw-wallet-row-label {
-      color: var(--ink-dim);
-    }
     .dw-wallet-icon {
-      width: 24px;
-      height: 24px;
-      border-radius: 6px;
-      object-fit: contain;
+      width: 28px;
+      height: 28px;
+      border-radius: 8px;
+      object-fit: cover;
       flex-shrink: 0;
       border: 1px solid var(--line);
-      background-color: var(--paper);
+      background-color: var(--card);
+    }
+    .dw-wallet-row-missing .dw-wallet-icon {
+      opacity: 0.85;
     }
     .dw-wallet-fallback {
-      width: 24px;
-      height: 24px;
-      border-radius: 6px;
+      width: 28px;
+      height: 28px;
+      border-radius: 8px;
       border: 1px solid var(--line);
       background-color: var(--paper);
       color: var(--ink);
@@ -1069,11 +1230,17 @@ function ensureWalletStyles() {
       gap: 8px;
       min-height: 44px;
     }
+    .dw-pill-caret {
+      display: inline-flex;
+      align-items: center;
+      margin-left: 2px;
+      opacity: 0.78;
+    }
     .dw-pill-icon {
-      width: 18px;
-      height: 18px;
-      border-radius: 4px;
-      object-fit: contain;
+      width: 20px;
+      height: 20px;
+      border-radius: 5px;
+      object-fit: cover;
       flex-shrink: 0;
       background-color: var(--card);
     }
@@ -1110,6 +1277,7 @@ function ensureWalletStyles() {
       display: flex;
       flex-direction: column;
       gap: 12px;
+      box-shadow: 0 18px 50px var(--ink-faint);
     }
     .dw-menu-link {
       display: flex;
@@ -1133,7 +1301,28 @@ function ensureWalletStyles() {
     .dw-menu-disconnect {
       width: 100%;
       min-height: 44px;
+      margin-top: 4px;
       justify-content: center;
+    }
+    .dw-menu-status {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      margin: 0;
+      font-family: var(--font-mono);
+      font-size: 12px;
+      line-height: 1.4;
+      color: var(--ink-dim);
+    }
+    .dw-status-dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      flex-shrink: 0;
+      background-color: var(--olive);
+    }
+    .dw-status-dot.is-wrong {
+      background-color: var(--gold);
     }
     .dw-notice {
       margin: 0;
@@ -1542,13 +1731,13 @@ async function connectViaQr(setError) {
       chainId = null;
     }
 
-    // A phone session cannot be restored with eth_accounts on load, so it is not remembered.
+    // WalletConnect sessions are not restored on load. Clear any legacy
+    // remembered-wallet value left by older versions of Draut.
     try {
       window.localStorage.removeItem(WALLET_STORAGE_KEY);
     } catch {
       // Ignore storage errors.
     }
-    setManuallyDisconnected(false);
     setConnectedWallet({ provider, address, chainId, name: 'Phone wallet', icon: '', kind: 'walletconnect' });
     return address;
   } catch (err) {
@@ -1598,7 +1787,7 @@ function makeWalletIcon(src, name, imgClass, fallbackClass, size) {
 }
 
 function makePillIcon() {
-  return makeWalletIcon(wallet.icon, wallet.name, 'dw-pill-icon', 'dw-pill-fallback', '18');
+  return makeWalletIcon(wallet.icon, wallet.name, 'dw-pill-icon', 'dw-pill-fallback', '20');
 }
 
 function syncHeaderWalletButtons() {
@@ -1614,12 +1803,19 @@ function syncHeaderWalletButtons() {
       node.classList.add('dw-header-pill');
       node.setAttribute('aria-haspopup', 'menu');
       node.setAttribute('aria-expanded', activeConnectedMenu && activeConnectedMenu.opener === node ? 'true' : 'false');
-      node.setAttribute('title', wallet.address);
+      node.setAttribute(
+        'title',
+        `${wallet.name || 'Wallet'} · ${wallet.address}\nClick to copy, switch or disconnect`
+      );
       node.setAttribute(
         'aria-label',
-        `${wallet.name || 'Wallet'} connected, ${shortAddress(wallet.address)}. Open wallet menu`
+        `${wallet.name || 'Wallet'} connected, ${shortAddress(wallet.address)}. Open wallet menu to switch or disconnect`
       );
-      node.replaceChildren(makePillIcon(), el('span', { text: shortAddress(wallet.address) }));
+      node.replaceChildren(
+        makePillIcon(),
+        el('span', { text: shortAddress(wallet.address) }),
+        el('span', { class: 'dw-pill-caret', 'aria-hidden': 'true' }, [lineIcon('chevron', 12)])
+      );
     } else {
       node.classList.remove('dw-header-pill');
       node.setAttribute('aria-haspopup', 'dialog');
@@ -1722,15 +1918,16 @@ function openConnectedMenu(anchorBtn) {
 
   const disconnectBtn = el('button', {
     type: 'button',
-    class: 'btn-secondary dw-menu-disconnect',
+    class: 'btn-primary dw-menu-disconnect',
     role: 'menuitem',
     text: 'Disconnect',
     onClick: () => {
+      const name = wallet.name || 'Wallet';
       close(false);
       // Resets Draut synchronously; the wallet's revoke answer is not awaited.
       disconnect();
       if (opener && opener.isConnected) opener.focus();
-      toast(DISCONNECT_NOTICE);
+      toast(`${name} disconnected from Draut.`);
     },
   });
 
@@ -1747,13 +1944,24 @@ function openConnectedMenu(anchorBtn) {
     },
     [
       el('div', { class: 'dw-menu-head' }, [
-        makeWalletIcon(wallet.icon, wallet.name, 'dw-wallet-icon', 'dw-wallet-fallback', '24'),
+        makeWalletIcon(wallet.icon, wallet.name, 'dw-wallet-icon', 'dw-wallet-fallback', '28'),
         el('div', { class: 'dw-menu-head-text' }, [
           el('p', { class: 'dw-menu-name', text: wallet.name || 'Wallet' }),
           el('p', { class: 'dw-value-sub', title: address, text: shortAddress(address) }),
         ]),
       ]),
-      el('p', { class: 'dw-value-sub', text: networkLabel(wallet.chainId) }),
+      el('p', { class: 'dw-menu-status' }, [
+        el('span', {
+          class: `dw-status-dot${wallet.chainId === CHAIN_ID ? '' : ' is-wrong'}`,
+          'aria-hidden': 'true',
+        }),
+        el('span', {
+          text:
+            wallet.chainId === CHAIN_ID
+              ? `Connected · ${networkLabel(wallet.chainId)}`
+              : `Connected · ${networkLabel(wallet.chainId)} (switch to ${CHAIN_NAME})`,
+        }),
+      ]),
       el('div', { class: 'dw-menu-items' }, items),
     ]
   );
@@ -1861,7 +2069,7 @@ function openConnectedMenu(anchorBtn) {
  * ============================================================ */
 
 function createRowIcon(entry) {
-  return makeWalletIcon(entry.icon, entry.name, 'dw-wallet-icon', 'dw-wallet-fallback', '24');
+  return makeWalletIcon(entry.icon, entry.name, 'dw-wallet-icon', 'dw-wallet-fallback', '28');
 }
 
 function isMobileDevice() {
@@ -1874,10 +2082,39 @@ function isMobileDevice() {
 
 let connectAttemptSeq = 0;
 
+/** Small inline SVG icon (no font glyphs, so it renders the same everywhere). */
+function lineIcon(kind, size = 12) {
+  const NS = 'http://www.w3.org/2000/svg';
+  const svg = document.createElementNS(NS, 'svg');
+  svg.setAttribute('width', String(size));
+  svg.setAttribute('height', String(size));
+  svg.setAttribute('viewBox', '0 0 12 12');
+  svg.setAttribute('fill', 'none');
+  svg.setAttribute('stroke', 'currentColor');
+  svg.setAttribute('stroke-width', '1.5');
+  svg.setAttribute('stroke-linecap', 'round');
+  svg.setAttribute('stroke-linejoin', 'round');
+  svg.setAttribute('aria-hidden', 'true');
+  svg.setAttribute('focusable', 'false');
+  const path = document.createElementNS(NS, 'path');
+  path.setAttribute('d', kind === 'external' ? 'M4.5 2.5h5v5M9.5 2.5l-7 7' : 'M3 4.75l3 3 3-3');
+  svg.appendChild(path);
+  return svg;
+}
+
+function walletRowText(name, sub) {
+  return el('span', { class: 'dw-wallet-row-text' }, [
+    el('span', { class: 'dw-wallet-row-label', text: name }),
+    el('span', { class: 'dw-wallet-row-sub', text: sub }),
+  ]);
+}
+
 function showConnectPanel(initialNotice = '') {
+  // The person is choosing a wallet now; a page-load restore must not race them.
+  cancelPendingRestore();
   return new Promise((resolve) => {
     const providers = discoverProviders();
-    const { detected, install } = buildWalletList(providers);
+    const rows = buildWalletList(providers);
     const errorSlot = el('div');
     errorSlot.hidden = true;
 
@@ -1900,9 +2137,38 @@ function showConnectPanel(initialNotice = '') {
       resolve(address);
     }
 
+    const walletRows = [];
+    const extraRows = [];
     const detectedRows = [];
-    for (const entry of detected) {
-      const chip = el('span', { class: 'dw-chip dw-chip-detected', text: 'Installed' });
+    for (const entry of rows) {
+      const target = entry.extra ? extraRows : walletRows;
+      if (!entry.detected) {
+        target.push(
+          el(
+            'a',
+            {
+              class: 'dw-wallet-btn dw-wallet-row-missing',
+              href: entry.url,
+              target: '_blank',
+              rel: 'noopener noreferrer',
+              'aria-label': `${entry.name}, not installed. Install from its official site (opens a new tab)`,
+            },
+            [
+              createRowIcon(entry),
+              walletRowText(entry.name, 'Not installed in this browser'),
+              el('span', { class: 'dw-chip dw-chip-install' }, ['Install', lineIcon('external', 10)]),
+            ]
+          )
+        );
+        continue;
+      }
+
+      const isCurrent = Boolean(wallet.address) && wallet.provider === entry.provider;
+      const idleChipText = isCurrent ? 'Connected' : 'Installed';
+      const chip = el('span', {
+        class: `dw-chip ${isCurrent ? 'dw-chip-connected' : 'dw-chip-detected'}`,
+        text: idleChipText,
+      });
       const btn = /** @type {HTMLButtonElement} */ (
         el(
           'button',
@@ -1915,7 +2181,7 @@ function showConnectPanel(initialNotice = '') {
               setError('');
               const attempt = ++connectAttemptSeq;
               btn.disabled = true;
-              chip.textContent = 'Waiting…';
+              chip.textContent = 'Check wallet…';
               try {
                 // Connect through this exact provider, never window.ethereum.
                 const accounts = await entry.provider.request({ method: 'eth_requestAccounts' });
@@ -1933,7 +2199,6 @@ function showConnectPanel(initialNotice = '') {
                   chainId = null;
                 }
                 if (attempt !== connectAttemptSeq) return;
-                setManuallyDisconnected(false);
                 rememberWallet(entry);
                 setConnectedWallet({
                   provider: entry.provider,
@@ -1944,6 +2209,7 @@ function showConnectPanel(initialNotice = '') {
                   rdns: entry.rdns,
                 });
                 if (modalRef) modalRef.close(true);
+                toast(`${entry.name} connected · ${shortAddress(address)}`);
                 if (chainId !== CHAIN_ID) {
                   // Existing network-switch flow, on the selected provider.
                   await requireChain();
@@ -1963,65 +2229,50 @@ function showConnectPanel(initialNotice = '') {
                 setError(humanizeError(err));
               } finally {
                 btn.disabled = false;
-                chip.textContent = 'Installed';
+                chip.textContent = idleChipText;
               }
             },
           },
-          [createRowIcon(entry), el('span', { class: 'dw-wallet-row-label', text: entry.name }), chip]
+          [createRowIcon(entry), walletRowText(entry.name, 'Detected · click to connect'), chip]
         )
       );
+      target.push(btn);
       detectedRows.push(btn);
     }
 
-    const installRows = [];
-    for (const entry of install) {
-      installRows.push(
-        el(
-          'a',
-          {
-            class: 'dw-install-row',
-            href: entry.url,
-            target: '_blank',
-            rel: 'noopener noreferrer',
-            'aria-label': `Install ${entry.name} (opens its official site in a new tab)`,
-          },
-          [
-            createRowIcon(entry),
-            el('span', { class: 'dw-wallet-row-label', text: entry.name }),
-            el('span', { class: 'dw-chip dw-chip-install', text: 'Install' }),
-          ]
-        )
-      );
-    }
-
-    const mobileLabel = el('span', { class: 'dw-wallet-row-label', text: 'Scan with a phone' });
+    const mobileSub = el('span', { class: 'dw-wallet-row-sub', text: 'WalletConnect QR code' });
     const mobileBtn = /** @type {HTMLButtonElement} */ (
       el(
         'button',
         {
           type: 'button',
           class: 'btn-secondary dw-wallet-btn',
+          'aria-label': 'Scan with a phone wallet using WalletConnect',
           onClick: async () => {
             if (mobileBtn.disabled) return;
             setError('');
             ++connectAttemptSeq;
             mobileBtn.disabled = true;
-            mobileLabel.textContent = 'Opening…';
+            mobileSub.textContent = 'Opening QR code…';
             try {
               const address = await connectViaQr(setError);
               if (address) {
                 if (modalRef) modalRef.close(true);
+                toast(`Phone wallet connected · ${shortAddress(address)}`);
                 finish(address);
               }
             } finally {
               mobileBtn.disabled = false;
-              mobileLabel.textContent = 'Scan with a phone';
+              mobileSub.textContent = 'WalletConnect QR code';
             }
           },
         },
         [
-          el('span', { class: 'dw-wallet-fallback', 'aria-hidden': 'true', text: 'QR' }),
-          mobileLabel,
+          makeWalletIcon(WALLET_LOGOS.walletconnect, 'WalletConnect', 'dw-wallet-icon', 'dw-wallet-fallback', '28'),
+          el('span', { class: 'dw-wallet-row-text' }, [
+            el('span', { class: 'dw-wallet-row-label', text: 'Scan with a phone' }),
+            mobileSub,
+          ]),
         ]
       )
     );
@@ -2034,7 +2285,10 @@ function showConnectPanel(initialNotice = '') {
       bodyNodes.push(
         el('p', {
           class: 'dw-note',
-          text: 'Connecting shows us your public address. Nothing more.',
+          text:
+            detectedRows.length > 0
+              ? 'Pick the wallet you want to use. Nothing connects until you choose.'
+              : 'No browser wallet found. Install one below, or scan with a phone wallet.',
         })
       );
     }
@@ -2050,35 +2304,34 @@ function showConnectPanel(initialNotice = '') {
 
     bodyNodes.push(errorSlot);
 
-    if (detectedRows.length > 0) {
+    bodyNodes.push(
+      el('div', { class: 'dw-section' }, [
+        el('p', { class: 'dw-section-label', text: 'BROWSER WALLETS' }),
+        el('div', { class: 'dw-list' }, walletRows),
+      ])
+    );
+
+    if (extraRows.length > 0) {
       bodyNodes.push(
         el('div', { class: 'dw-section' }, [
-          el('p', { class: 'dw-section-label', text: 'INSTALLED' }),
-          el('div', { class: 'dw-list' }, detectedRows),
+          el('p', { class: 'dw-section-label', text: 'OTHER WALLETS IN THIS BROWSER' }),
+          el('div', { class: 'dw-list dw-list-extra' }, extraRows),
         ])
       );
     }
 
     bodyNodes.push(
+      el('hr', { class: 'dw-divider' }),
       el('div', { class: 'dw-section' }, [
         el('p', { class: 'dw-section-label', text: 'MOBILE WALLET' }),
         mobileBtn,
       ])
     );
 
-    if (installRows.length > 0) {
-      bodyNodes.push(
-        el('hr', { class: 'dw-divider' }),
-        el('div', { class: 'dw-section' }, [
-          el('p', { class: 'dw-section-label', text: 'NO WALLET YET' }),
-          el('div', { class: 'dw-list' }, installRows),
-        ])
-      );
-    }
-
     modalRef = openModal({
-      title: 'Connect wallet',
+      title: 'Connect a wallet',
       content: bodyNodes,
+      initialFocus: detectedRows[0] || mobileBtn,
       onClose: () => finish(null),
     });
   });

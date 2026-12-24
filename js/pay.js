@@ -477,6 +477,29 @@ function renderAccountView() {
   const root = qs('#signed-in-root');
   if (!signedOutPanel || !root) return;
 
+  const connectBtn = qs('#account-connect-btn');
+  const connectTitle = qs('#account-connect-title');
+  const connectNote = qs('#account-connect-note');
+  const connectPromise = qs('#account-connect-promise');
+  const needsSignIn = Boolean(wallet.address) && !isSignedIn();
+
+  if (connectBtn) {
+    connectBtn.textContent = needsSignIn ? 'Sign in with wallet' : 'Connect wallet';
+  }
+  if (connectTitle) {
+    connectTitle.textContent = needsSignIn ? 'Sign in with your wallet' : 'Connect your wallet';
+  }
+  if (connectNote) {
+    connectNote.textContent = needsSignIn
+      ? 'Your wallet is connected. Sign a message to prove you own this address. It costs no gas and grants no permission.'
+      : 'Choose a wallet to continue. Draut only reads your public address until you sign in.';
+  }
+  if (connectPromise) {
+    connectPromise.textContent = needsSignIn
+      ? 'Signing proves you own this address. It costs no gas and grants no permission.'
+      : 'Connecting shows us your public address. Nothing more.';
+  }
+
   if (!isSignedIn()) {
     signedOutPanel.hidden = false;
     root.replaceChildren();
@@ -1019,8 +1042,8 @@ function initAccountPage() {
         currentBalanceWei = null;
         balanceFailed = false;
         setGlobalStatus('');
-        renderAccountView();
       }
+      renderAccountView();
       return;
     }
 
@@ -1040,6 +1063,8 @@ function initAccountPage() {
         refreshBalance();
       }
       syncWriteControls();
+    } else {
+      renderAccountView();
     }
   });
 
